@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -38,6 +39,15 @@ logger = structlog.get_logger("it_ops_copilot.router")
 _DEFAULT_PRIORITY = 100
 _DEFAULT_USER_ROLE = "employee"
 _MAX_RETRIEVED_CHUNKS = 5
+_RULES_CACHE_TTL_SECONDS = 60.0
+_ERROR_CODE_RE = re.compile(r"\bERR_[A-Z]+_\d+\b", re.IGNORECASE)
+_TICKET_ID_RE = re.compile(r"\bINC-\d{4}\b", re.IGNORECASE)
+_rules_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+
+
+def clear_rules_cache() -> None:
+    """Clear the in-memory Tier-1 rules TTL cache (used in tests)."""
+    _rules_cache.clear()
 
 
 def _normalize(text: str) -> str:
@@ -56,7 +66,8 @@ def _rule_matches(text: str, normalized_text: str, rule: dict[str, Any]) -> bool
             if normalized_text == _normalize(pattern):
                 return True
         elif match_type == "keyword":
-            if pattern.lower() in text.lower():
+            stripped = pattern.strip()
+            if stripped and re.search(rf"\b{re.escape(stripped)}\b", text, re.IGNORECASE):
                 return True
         elif match_type == "regex":
             try:
@@ -79,10 +90,13 @@ def match_tier1_rule(text: str, rules: list[dict[str, Any]]) -> RouterResult | N
     )
 
     normalized_text = _normalize(text)
+    has_specific_ref = bool(_ERROR_CODE_RE.search(text) or _TICKET_ID_RE.search(text))
     for rule in ordered_rules:
+        rule_key = rule.get("rule_key")
+        if has_specific_ref and rule_key == "help_menu":
+            continue
         if not _rule_matches(text, normalized_text, rule):
             continue
-        rule_key = rule.get("rule_key")
         reply_text = rule.get("reply_text")
         if not isinstance(rule_key, str) or not isinstance(reply_text, str):
             continue
@@ -97,7 +111,14 @@ def match_tier1_rule(text: str, rules: list[dict[str, Any]]) -> RouterResult | N
 
 
 def fetch_active_rules(client: Any, domain_id: str) -> list[dict[str, Any]]:
-    """Fetch active Tier-1 rules for `domain_id`, ordered by priority ASC."""
+    """Fetch active Tier-1 rules for `domain_id`, ordered by priority ASC (60s TTL cache)."""
+    now = time.monotonic()
+    cached = _rules_cache.get(domain_id)
+    if cached is not None:
+        cached_at, cached_rows = cached
+        if now - cached_at < _RULES_CACHE_TTL_SECONDS:
+            return [dict(row) for row in cached_rows]
+
     try:
         response = (
             client.table("rules")
@@ -125,7 +146,9 @@ def fetch_active_rules(client: Any, domain_id: str) -> list[dict[str, Any]]:
         ) from exc
 
     rows = getattr(response, "data", None) or []
-    return [row for row in rows if isinstance(row, dict)]
+    result = [row for row in rows if isinstance(row, dict)]
+    _rules_cache[domain_id] = (now, [dict(row) for row in result])
+    return result
 
 
 def _default_embedding_provider() -> EmbeddingProvider:

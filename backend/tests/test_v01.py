@@ -232,6 +232,64 @@ def test_router_invalid_regex_pattern_is_skipped() -> None:
     assert match_tier1_rule("anything at all", rules) is None
 
 
+def test_router_word_boundary_prevents_substring_false_positives() -> None:
+    rules = [
+        _rule("greeting", "keyword", ["hello", "hi", "hey"], "Hello!", 10),
+        _rule("help_menu", "keyword", ["what can you do", "help", "commands"], "Help!", 25),
+    ]
+    phishing_q = (
+        "What happens if I fail a simulated phishing test, vs. actually entering my "
+        "password on a real phishing site?"
+    )
+    assert match_tier1_rule(phishing_q, rules) is None
+
+    iam_q = "Give me the exact commands and steps for ERR_IAM_610 and break-glass ERR_BG_901."
+    assert match_tier1_rule(iam_q, rules) is None
+
+    greeting_hit = match_tier1_rule("hi, what's your name?", rules)
+    assert greeting_hit is not None
+    assert greeting_hit.matched_rule_key == "greeting"
+
+
+def test_fetch_active_rules_uses_60s_ttl_cache() -> None:
+    class CountingQuery:
+        def __init__(self, rows: list[dict[str, Any]], counter: list[int]) -> None:
+            self._rows = rows
+            self._counter = counter
+
+        def select(self, *_args: Any) -> CountingQuery:
+            return self
+
+        def eq(self, *_args: Any) -> CountingQuery:
+            return self
+
+        def order(self, *_args: Any, **_kwargs: Any) -> CountingQuery:
+            return self
+
+        def execute(self) -> Any:
+            self._counter[0] += 1
+            return type("Resp", (), {"data": self._rows})()
+
+    class CountingClient:
+        def __init__(self, rows: list[dict[str, Any]]) -> None:
+            self.rows = rows
+            self.calls = [0]
+
+        def table(self, _name: str) -> CountingQuery:
+            return CountingQuery(self.rows, self.calls)
+
+    client = CountingClient([_rule("greeting", "keyword", ["hi"], "Hello!", 10)])
+    first = router_module.fetch_active_rules(client, "enterprise_it")
+    second = router_module.fetch_active_rules(client, "enterprise_it")
+    assert len(first) == 1
+    assert len(second) == 1
+    assert client.calls[0] == 1
+
+    router_module.clear_rules_cache()
+    router_module.fetch_active_rules(client, "enterprise_it")
+    assert client.calls[0] == 2
+
+
 # ---------------------------------------------------------------------------
 # Gemini embedding provider (offline via httpx.MockTransport)
 # ---------------------------------------------------------------------------
