@@ -8,12 +8,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
 import { UNAUTHORIZED_EVENT, getDocuments } from "@/lib/api";
-import { toApiError } from "@/lib/errors";
+import { ApiError, toApiError } from "@/lib/errors";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import type { UserRole } from "@/lib/types";
 
@@ -26,6 +27,8 @@ interface AuthContextValue {
   token: string | null;
   role: UserRole | null;
   roleLoading: boolean;
+  backendAuthError: ApiError | null;
+  clearBackendAuthError: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -45,6 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initializing, setInitializing] = useState(true);
   const [role, setRole] = useState<UserRole | null>(null);
   const [roleLoading, setRoleLoading] = useState(false);
+  const [backendAuthError, setBackendAuthError] = useState<ApiError | null>(null);
+  const checkingUnauthorizedRef = useRef(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -161,20 +166,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return;
     }
-    const handleUnauthorized = () => {
+    const handleUnauthorized = (event: Event) => {
+      if (checkingUnauthorizedRef.current) {
+        return;
+      }
+      checkingUnauthorizedRef.current = true;
+      const detail = event instanceof CustomEvent ? (event.detail as ApiError | undefined) : undefined;
       const supabase = getSupabaseBrowserClient();
       void supabase.auth
-        .signOut()
-        .catch(() => undefined)
+        .getSession()
+        .then(({ data }) => {
+          if (data.session === null) {
+            setSession(null);
+            setRole(null);
+            setBackendAuthError(null);
+            router.replace("/login");
+            return;
+          }
+          setBackendAuthError(
+            new ApiError(
+              401,
+              detail?.code ?? "UNAUTHORIZED",
+              "Backend rejected session (401)",
+              detail?.requestId ?? null,
+              null,
+            ),
+          );
+        })
+        .catch(() => {
+          setBackendAuthError(
+            new ApiError(
+              401,
+              detail?.code ?? "UNAUTHORIZED",
+              "Backend rejected session (401)",
+              detail?.requestId ?? null,
+              null,
+            ),
+          );
+        })
         .finally(() => {
-          setSession(null);
-          setRole(null);
-          router.replace("/login");
+          checkingUnauthorizedRef.current = false;
         });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
   }, [router]);
+
+  const clearBackendAuthError = useCallback(() => {
+    setBackendAuthError(null);
+  }, []);
 
   const signOut = useCallback(async () => {
     if (isSupabaseConfigured) {
@@ -203,9 +243,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token: accessToken,
       role,
       roleLoading,
+      backendAuthError,
+      clearBackendAuthError,
       signOut,
     }),
-    [status, session, accessToken, role, roleLoading, signOut],
+    [status, session, accessToken, role, roleLoading, backendAuthError, clearBackendAuthError, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

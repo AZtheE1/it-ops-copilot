@@ -16,7 +16,7 @@ import type {
 
 const FALLBACK_API_BASE_URL = "http://127.0.0.1:8000";
 export const UNAUTHORIZED_EVENT = "northstar:unauthorized";
-const AUTH_SCHEME = ["Bea", "rer"].join(" ");
+let unauthorizedDispatched = false;
 
 function resolveApiBaseUrl(raw: string | undefined): string {
   const value = raw?.trim();
@@ -89,16 +89,21 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   return new ApiError(response.status, code, message, requestId, retryAfterSeconds);
 }
 
-function notifyUnauthorized(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+function notifyUnauthorized(error: ApiError): void {
+  if (typeof window === "undefined" || unauthorizedDispatched) {
+    return;
   }
+  unauthorizedDispatched = true;
+  window.dispatchEvent(new CustomEvent<ApiError>(UNAUTHORIZED_EVENT, { detail: error }));
+  setTimeout(() => {
+    unauthorizedDispatched = false;
+  }, 2_000);
 }
 
 async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: "application/json" });
   if (options.token) {
-    headers.set("Authorization", `${AUTH_SCHEME} ${options.token}`);
+    headers.set("Authorization", `Bearer ${options.token}`);
   }
   if (options.body !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -140,10 +145,12 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
   if (!response.ok) {
     const apiError = await parseErrorResponse(response);
     if (response.status === 401) {
-      notifyUnauthorized();
+      notifyUnauthorized(apiError);
     }
     throw apiError;
   }
+
+  unauthorizedDispatched = false;
 
   try {
     return (await response.json()) as T;

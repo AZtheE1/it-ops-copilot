@@ -14,6 +14,7 @@ import {
 
 import { useAuth } from "@/components/AuthProvider";
 import { CopilotProvider } from "@/components/CopilotProvider";
+import { ErrorBanner } from "@/components/ErrorBanner";
 import { Sidebar } from "@/components/Sidebar";
 
 interface ShellContextValue {
@@ -66,7 +67,7 @@ export function SidebarToggleButton() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, backendAuthError, clearBackendAuthError } = useAuth();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
@@ -103,7 +104,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CopilotProvider>
         <div className="relative flex h-dvh w-full overflow-hidden bg-surface text-on-surface">
           <Sidebar open={sidebarOpen} />
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {backendAuthError ? (
+              <ErrorBanner
+                error={backendAuthError}
+                onDismiss={clearBackendAuthError}
+                className="m-md mb-0 shrink-0"
+              />
+            ) : null}
+            {children}
+          </main>
         </div>
       </CopilotProvider>
     </ShellContext.Provider>
