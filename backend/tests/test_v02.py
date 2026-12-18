@@ -17,6 +17,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.core import supabase_client
+from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.errors import AppError
 from app.engine import router as router_module
 from app.engine.guardrails import (
@@ -34,6 +35,20 @@ from app.engine.llm import (
 from app.engine.retriever import lookup_semantic_cache, retrieve_hybrid_chunks
 from app.engine.router import route_chat
 from app.main import app
+
+TEST_EMPLOYEE = AuthenticatedUser(
+    user_id="00000000-0000-4000-8000-000000000001",
+    email="employee@northstar.internal",
+    role="employee",
+)
+
+
+@pytest.fixture(autouse=True)
+def _override_auth():
+    app.dependency_overrides[get_current_user] = lambda: TEST_EMPLOYEE
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
 
 # ---------------------------------------------------------------------------
 # Fakes and fixtures
@@ -618,7 +633,7 @@ async def test_groq_provider_success_parses_usage_and_cost() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = GroqChatProvider(
             api_key="test-groq-key",
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             client=client,
         )
         reply, prompt_tokens, completion_tokens, cost = await provider.generate(
@@ -627,7 +642,7 @@ async def test_groq_provider_success_parses_usage_and_cost() -> None:
 
     assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert captured["auth"] == "Bearer test-groq-key"
-    assert captured["payload"]["model"] == "llama-3.3-70b-versatile"
+    assert captured["payload"]["model"] == "openai/gpt-oss-120b"
     assert captured["payload"]["temperature"] == 0.1
     assert captured["payload"]["max_tokens"] == 500
     assert captured["payload"]["messages"] == [{"role": "user", "content": "ERR_VPN_403"}]

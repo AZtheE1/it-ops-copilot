@@ -13,6 +13,7 @@ from typing import Any
 
 import structlog
 
+from app.core.auth import AuthenticatedUser
 from app.core.errors import AppError
 from app.engine.guardrails import (
     build_grounded_messages,
@@ -30,6 +31,7 @@ from app.engine.llm import (
 )
 from app.engine.retriever import lookup_semantic_cache, retrieve_hybrid_chunks
 from app.engine.schemas import RouterResult, TierUsed
+from app.engine.tools import detect_tool_intent, lookup_sla, lookup_ticket
 
 logger = structlog.get_logger("it_ops_copilot.router")
 
@@ -198,6 +200,78 @@ class RoutedChat:
     retrieved_chunk_ids: list[str] = field(default_factory=list)
     top_score: float | None = None
     cache_hit_id: str | None = None
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _effective_role(user: AuthenticatedUser | None, user_role: str) -> str:
+    if user is not None:
+        return user.role
+    return "it_admin" if user_role == "it_admin" else "employee"
+
+
+def _tool_user(user: AuthenticatedUser | None, role: str) -> AuthenticatedUser:
+    if user is not None:
+        return user
+    normalized_role = "it_admin" if role == "it_admin" else "employee"
+    return AuthenticatedUser(user_id="", email=None, role=normalized_role)
+
+
+def _format_ticket_reply(row: dict[str, Any]) -> str:
+    parts = [f"Ticket {row.get('ticket_number', 'unknown')} is {row.get('status', 'unknown')}"]
+    if row.get("priority"):
+        parts.append(f"priority {row['priority']}")
+    if row.get("category"):
+        parts.append(f"category {row['category']}")
+    if row.get("assigned_to"):
+        parts.append(f"assigned to {row['assigned_to']}")
+    if row.get("sla_due_at"):
+        parts.append(f"SLA due at {row['sla_due_at']}")
+    reply = "; ".join(parts) + "."
+    summary = row.get("summary")
+    if isinstance(summary, str) and summary.strip():
+        reply += f" Summary: {summary.strip()}"
+    return reply
+
+
+def _format_sla_reply(row: dict[str, Any]) -> str:
+    return (
+        f"{row.get('priority', 'unknown')} ({row.get('label', 'unknown')}): "
+        f"first response within {row.get('first_response_hr', 'unknown')} hours, "
+        f"resolution target {row.get('resolution_hr', 'unknown')} hours; "
+        f"escalation team: {row.get('escalation_team', 'unknown')}."
+    )
+
+
+def _run_tool_intent(
+    client: Any,
+    tool_user: AuthenticatedUser,
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> tuple[str, list[dict[str, Any]]]:
+    if tool_name == "lookup_ticket":
+        row = lookup_ticket(
+            client,
+            tool_user,
+            ticket_number=str(arguments.get("ticket_number", "")),
+        )
+        if row is None:
+            ticket_number = arguments.get("ticket_number", "unknown")
+            reply = (
+                f"I couldn't find ticket {ticket_number} or you don't have access to it. "
+                "Check the ticket number or open a new ticket."
+            )
+        else:
+            reply = _format_ticket_reply(row)
+    elif tool_name == "lookup_sla":
+        row = lookup_sla(
+            client,
+            priority=arguments.get("priority", "P3"),
+        )
+        reply = _format_sla_reply(row)
+    else:
+        row = None
+        reply = "I couldn't run that tool request."
+    return reply, [{"tool": tool_name, "arguments": arguments, "result": row}]
 
 
 async def route_chat(
@@ -207,11 +281,13 @@ async def route_chat(
     redacted_message: str,
     pii_redacted: bool = False,
     user_role: str = _DEFAULT_USER_ROLE,
+    user: AuthenticatedUser | None = None,
     embedding_provider: EmbeddingProvider | None = None,
     chat_provider: ChatProvider | None = None,
 ) -> RoutedChat:
-    """Route one redacted message through guardrails, Tier-1, Tier-2, and Tier-3."""
+    """Route one redacted message through guardrails, Tier-1, Tier-2, tools, and Tier-3."""
     prompts = load_domain_prompts(domain_id)
+    role = _effective_role(user, user_role)
 
     if check_prompt_injection(redacted_message):
         return RoutedChat(
@@ -234,7 +310,7 @@ async def route_chat(
     embedder = embedding_provider or _default_embedding_provider()
     query_embedding = await embedder.embed(redacted_message)
 
-    cache_hit = lookup_semantic_cache(client, domain_id, query_embedding, user_role)
+    cache_hit = lookup_semantic_cache(client, domain_id, query_embedding, role)
     if cache_hit is not None:
         answer = cache_hit.get("answer")
         if isinstance(answer, str) and answer.strip():
@@ -249,12 +325,28 @@ async def route_chat(
                 cache_hit_id=str(cache_id) if cache_id else None,
             )
 
+    tool_intent = detect_tool_intent(redacted_message)
+    if tool_intent is not None:
+        tool_name, arguments = tool_intent
+        reply, tool_calls = _run_tool_intent(
+            client,
+            _tool_user(user, role),
+            tool_name,
+            arguments,
+        )
+        return RoutedChat(
+            reply=reply,
+            tier_used="tool_call",
+            pii_redacted=pii_redacted,
+            tool_calls=tool_calls,
+        )
+
     chunks = retrieve_hybrid_chunks(
         client,
         domain_id,
         redacted_message,
         query_embedding,
-        user_role,
+        role,
         match_count=_MAX_RETRIEVED_CHUNKS,
     )
     chunk_ids = _chunk_ids(chunks)

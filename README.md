@@ -12,13 +12,13 @@
 
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
 
-> **Current status: v0.2 complete and live-verified.** What actually runs today: PII/secret redaction, Tier-1 deterministic rule routing, Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, best-effort `audit_traces` logging, `/health`, and `/api/v1/chat` (72 offline tests passing, `ruff` clean). JWT auth, ticket/SLA tools, conversation persistence, rate limiting, and the frontend are **not wired yet** — see the [Milestone Roadmap](#milestone-roadmap).
+> **Current status: v0.3 complete.** What actually runs today: PII/secret redaction, Supabase JWT verification with server-side `profiles.role` resolution, per-user/IP chat rate limiting (`20/minute`), Tier-1 deterministic rule routing, Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, deterministic Pydantic-validated ticket/SLA tools, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, conversation/message/feedback persistence, best-effort `audit_traces` logging, `/health`, `/api/v1/chat`, and the protected `/api/v1/*` RBAC routes (103 offline tests passing, `ruff` clean). The Next.js frontend is **not built yet** - see the [Milestone Roadmap](#milestone-roadmap).
 
 ---
 
 ## Architecture
 
-Every request executes sequentially through the cheapest deterministic layer before touching an LLM. PII redaction, the injection guardrail, Tier-1 rules, Tier-2 semantic cache, Tier-3 hybrid RAG with Groq generation, and audit logging are wired in v0.2; tool calls, JWT auth, and rate limiting land in v0.3. The diagram is the full target architecture from [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
+Every request executes sequentially through the cheapest deterministic layer before touching an LLM. PII redaction, JWT auth + role lookup, rate limiting, the injection guardrail, Tier-1 rules, Tier-2 semantic cache, deterministic ticket/SLA tools, Tier-3 hybrid RAG with Groq generation, persistence, and audit logging are wired in v0.3. The diagram is the full target architecture from [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
 
 ```mermaid
 flowchart TD
@@ -30,7 +30,7 @@ flowchart TD
     F -- HIT --> G["Cached answer + citations"]
     F -- MISS --> H{"Tool Calls<br/>ticket lookup · SLA lookup · create ticket"}
     H -- HIT --> I["Pydantic-validated Supabase query<br/>grounded response"]
-    H -- MISS --> J["Tier 3 Hybrid RAG + Groq LLM<br/>pgvector + tsvector + error_codes · RRF<br/>guardrails · llama-3.3-70b-versatile"]
+    H -- MISS --> J["Tier 3 Hybrid RAG + Groq LLM<br/>pgvector + tsvector + error_codes · RRF<br/>guardrails · openai/gpt-oss-120b"]
     J -- "below threshold" --> K["Safe refusal<br/>no LLM call"]
     E --> L["Audit Traces<br/>tier · rule · latency · PII flag"]
     G --> L
@@ -39,7 +39,7 @@ flowchart TD
     J --> L
 ```
 
-**Implemented in v0.2:** `PII Redaction -> Injection Guardrail -> Tier 1 Rules -> Tier 2 Semantic Cache -> Tier 3 Hybrid RAG + Groq LLM -> Retrieval Gate / Safe Refusal -> Audit Traces`. Tool calls remain a v0.3 placeholder in the target diagram.
+**Implemented in v0.3:** `PII Redaction -> Injection Guardrail -> Tier 1 Rules -> Tier 2 Semantic Cache -> Deterministic Tool Calls (ticket/SLA) -> Tier 3 Hybrid RAG + Groq LLM -> Retrieval Gate / Safe Refusal -> Conversation/Message Persistence -> Audit Traces`, with JWT auth and chat rate limiting on every `/api/v1/*` route.
 
 ---
 
@@ -61,13 +61,13 @@ flowchart TD
 |---|---|---|
 | **Backend** | Python 3.12 + FastAPI + Uvicorn | Async endpoints, OpenAPI docs at `/docs` |
 | **Database / Search** | Supabase (PostgreSQL) + `pgvector` + `tsvector` | One database for vectors, full-text search, RLS, tickets, and audit logs |
-| **Chat LLM** | Groq API — default `llama-3.3-70b-versatile` | OpenAI-compatible endpoint configured via `GROQ_MODEL`; wired in v0.2 via `GroqChatProvider` |
+| **Chat LLM** | Groq API - default `openai/gpt-oss-120b` | OpenAI-compatible endpoint configured via `GROQ_MODEL`; wired in v0.2 via `GroqChatProvider` |
 | **Embeddings** | Gemini API — `gemini-embedding-001` | Pinned to **768 dimensions** via `outputDimensionality: 768` (`vector(768)`); backfill wired in v0.1 via `ingest.py` |
 | **Validation / Config** | Pydantic v2 + `pydantic-settings` | Typed I/O; env keys validated at call time so offline tests need no `.env` |
 | **HTTP Client** | `httpx` | Async Gemini and Groq REST calls |
 | **Logging / Observability** | `structlog` (JSON) + `audit_traces` | Request IDs on responses and logs |
 | **Frontend** | Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS | v0.4; built from the `stitch_northstar_it_ops_copilot/` design export (slate/indigo, Inter + JetBrains Mono) |
-| **Testing / CI** | `pytest` + `pytest-asyncio` + `ruff` + GitHub Actions | 72 offline unit tests; eval CI lands in v0.5 |
+| **Testing / CI** | `pytest` + `pytest-asyncio` + `ruff` + GitHub Actions | 103 offline unit tests; eval CI lands in v0.5 |
 
 ---
 
@@ -77,13 +77,13 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 
 - [x] **Environment and secrets.** `.env` is gitignored (`.env.*` ignored except `!.env.example`); only `backend/.env.example` with empty values is committed. Every push is preceded by a staged-diff secret scan.
 - [x] **Key separation.** `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, and `GROQ_API_KEY` stay in `backend/` and are read only through `app/core/config.py`. The frontend will receive only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in v0.4.
-- [x] **RLS and RAG isolation (schema).** RLS is enabled on all 12 tables with role-aware policies, and the RBAC predicate runs inside the retrieval RPC CTE before ranking. RPCs are called by the backend with the `service_role` key; user-scoped access is wired in v0.3.
+- [x] **RLS and RAG isolation (v0.2-v0.3).** RLS is enabled on all 12 tables with role-aware policies, the RBAC predicate runs inside the retrieval RPC CTE before ranking, and API routes resolve roles server-side from the verified JWT + `profiles.role`.
 - [x] **PII and secret masking (v0.1).** `redact_pii()` masks AWS key IDs, Groq / Gemini / OpenAI-style API keys, bearer tokens, `password=...`, and email addresses before routing and audit logging.
 - [x] **Input size limits (v0.1).** `message` over 2,000 characters or blank is rejected with a uniform `422 VALIDATION_ERROR`.
 - [x] **CORS allowlist (v0.1).** Origins come from `CORS_ORIGINS`; no wildcard is configured.
 - [x] **Prompt delimiters and injection refusal (v0.2).** Retrieved chunks are wrapped in `<context>` tags, user text is treated as untrusted data, and prompt-injection/jailbreak patterns are refused before embedding or LLM calls.
-- [ ] **Auth and role integrity (v0.3).** Verify the Supabase JWT, look up `profiles.role` server-side from the token `sub`, and never accept a role from the request body or signup metadata.
-- [ ] **Rate limits (v0.3).** `/api/v1/chat` limited to 20 req/min/user with `429` and `Retry-After`.
+- [x] **Auth and role integrity (v0.3).** `get_current_user()` verifies the Supabase JWT via `auth.get_user()` and looks up `profiles.role` server-side from the verified `sub`, defaulting to `employee` when absent; roles are never read from request bodies or user metadata.
+- [x] **Rate limits (v0.3).** `/api/v1/chat` is limited to 20 req/min per user/IP with a uniform `429 RATE_LIMIT_EXCEEDED` response and `Retry-After`.
 - [ ] **XSS-safe rendering (v0.4).** No raw `dangerouslySetInnerHTML` in the frontend.
 - [ ] **Supabase free-tier keepalive (v0.5).** Scheduled `/health` ping or documented local fallback.
 
@@ -93,7 +93,7 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 
 - [x] **v0.1 — Core skeleton, ingestion, and Tier-1 router.** Repo scaffold, spec, migrations and seed data, `config.py`, `supabase_client.py`, `pii.py`, `llm.py` (Gemini embeddings + `ChatProvider` stub), `ingest.py --dry-run`, `router.py` (Tier 1), `/health`, `/api/v1/chat`, offline `test_v01.py`. **Gate:** `ruff` and `pytest` pass, `ingest --dry-run` exits 0, `/health` returns 200, phishing rule beats greeting at lower priority.
 - [x] **v0.2 — Tier-2 cache, Tier-3 hybrid RAG, and guardrails.** Full `ingest.py` backfill (24 chunks + 3 cache rows at 768 dims), `retriever.py`, `guardrails.py`, `GroqChatProvider`, `domains/enterprise_it/prompts.yaml`, full `audit_traces` fields, and offline `test_v02.py`. **Gate:** `ruff` and 72 `pytest` tests pass; live smoke verified Tier-1, Tier-2 cache, Tier-3 `ERR_VPN_403` -> `IT-POL-001` with citation, prompt-injection refusal with `injection_flagged: true`, and weak-retrieval refusal before any Groq call.
-- [ ] **v0.3 — Auth, RBAC, tools, and persistence.** `auth.py` (Supabase JWT), `tools.py` (ticket lookup/create, SLA lookup), `conversations` / `messages` / `feedback` routes, rate limiting, `test_v03.py`. **Gate:** `employee` never receives `ERR_IAM_610` admin chunks; `it_admin` does; `INC-1042` returns the exact row; missing JWT returns `401`.
+- [x] **v0.3 - Auth, RBAC, tools, and persistence.** `auth.py` (Supabase JWT + server-side role), `tools.py` (lookup/create ticket, SLA lookup), conversation/message/feedback persistence, protected API routes including `/api/v1/documents`, `/api/v1/rules`, `/api/v1/tickets`, `/api/v1/conversations`, and `/api/v1/admin/traces`, `slowapi` chat rate limiting, and offline `test_v03.py`. **Gate:** `ruff` and 103 `pytest` tests pass; unit coverage confirms `employee` never receives `IT-ADM-*` chunks/docs, `it_admin` does, `INC-1042` returns the exact DB row, and missing/invalid JWTs return `401`. Live RBAC JWT smoke awaits creation of demo Supabase Auth users in the project.
 - [ ] **v0.4 — Next.js 15 frontend.** Port the Stitch export's 3-column workbench: sidebar + role indicator, chat stream, citation chips, collapsible Trace Inspector, feedback, admin docs/traces page. **Gate:** `pnpm build` passes with zero TS errors; chat connects to FastAPI; XSS-safe Markdown.
 - [ ] **v0.5 — Golden eval suite, CI, and showcase polish.** 40–50 labeled `golden_set.jsonl` cases, `run_eval.py` comparing LLM-only vs. Naive Vector vs. Hybrid RRF + Router, `.github/workflows/ci.yml`, demo GIF, and measured benchmark numbers.
 
@@ -148,7 +148,7 @@ Fill in `backend/.env` (never commit it):
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend-only service role key (bypasses RLS) |
 | `GROQ_API_KEY` | Groq API key (used for Tier-3 chat generation) |
-| `GROQ_MODEL` | Chat model, default `llama-3.3-70b-versatile`; set a model available to your Groq account (e.g. `openai/gpt-oss-120b`) if the default is unavailable |
+| `GROQ_MODEL` | Chat model, default `openai/gpt-oss-120b`; set a model available to your Groq account if needed |
 | `GEMINI_API_KEY` | Gemini API key used for embeddings (ingest + chat queries) |
 | `GEMINI_EMBED_MODEL` | Embedding model, default `gemini-embedding-001` (pinned to 768 dims via `outputDimensionality`) |
 | `DEFAULT_DOMAIN_ID` | Default chat domain, `enterprise_it` |
@@ -182,9 +182,12 @@ curl http://localhost:8000/health
 
 curl -X POST http://localhost:8000/api/v1/chat \
   -H "Content-Type: application/json" \
+  -H "Authorization: <auth_scheme> <supabase_access_token>" \
   -d '{"domain_id":"enterprise_it","conversation_id":null,"message":"hello"}'
+# Without a valid JWT, /api/v1/* returns 401 UNAUTHORIZED.
 # tier_used = "tier1_rule" (greeting rule). A Tier-1 miss checks Tier-2 cache,
-# then Tier-3 hybrid RAG; weak retrieval returns tier_used = "refusal" without an LLM call
+# then ticket/SLA tools, then Tier-3 hybrid RAG; weak retrieval returns
+# tier_used = "refusal" without an LLM call.
 ```
 
 Interactive OpenAPI docs are at `http://localhost:8000/docs`. Every response includes an `X-Request-ID` header; send your own `X-Request-ID` to have it echoed back.
@@ -197,7 +200,7 @@ ruff check .
 pytest -q tests/
 ```
 
-Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, inactive-rule skipping, priority ordering (`"clicked phishing"` at priority 5 beats `"hello"` at priority 10), Gemini dimension validation via `httpx.MockTransport`, prompt-injection detection, retrieval gating, `<context>` formatting, retriever RPC parameters, Tier-2 cache lookup/audit, Tier-3 grounded replies with citations/telemetry, Groq retry and error handling via `httpx.MockTransport`, `/health`, and `/api/v1/chat` against a fake Supabase client.
+Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, inactive-rule skipping, priority ordering (`"clicked phishing"` at priority 5 beats `"hello"` at priority 10), Gemini dimension validation via `httpx.MockTransport`, prompt-injection detection, retrieval gating, `<context>` formatting, retriever RPC parameters, Tier-2 cache lookup/audit, Tier-3 grounded replies with citations/telemetry, Groq retry and error handling via `httpx.MockTransport`, JWT auth and role resolution, RBAC retrieval/document filtering, deterministic ticket/SLA tools, conversation/message/feedback persistence and ownership, rate limiting `429`, `/health`, and `/api/v1/*` routes against a fake Supabase client.
 
 ---
 
@@ -217,13 +220,13 @@ Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, ina
     ├── requirements.txt
     ├── supabase/migrations/         # 01_schema_and_rpc.sql, 02_seed_data.sql
     ├── app/
-    │   ├── main.py                  # FastAPI app, CORS, X-Request-ID, /health, /api/v1/chat
+    │   ├── main.py                  # FastAPI app, CORS, X-Request-ID, auth, rate limit, API routes
     │   ├── ingest.py                # Embedding backfill CLI (--dry-run)
-    │   ├── core/                    # config, supabase_client, pii, errors
-    │   ├── engine/                  # schemas, llm (Gemini + Groq), retriever, guardrails, router
+    │   ├── core/                    # config, supabase_client, auth, pii, errors
+    │   ├── engine/                  # schemas, llm (Gemini + Groq), retriever, guardrails, tools, router
     │   └── domains/enterprise_it/   # prompts.yaml + doc backups
     ├── evals/                       # Golden set + runner (v0.5)
-    └── tests/                       # Offline unit tests (test_v01.py, test_v02.py)
+    └── tests/                       # Offline unit tests (test_v01.py, test_v02.py, test_v03.py)
 ```
 
 ## License

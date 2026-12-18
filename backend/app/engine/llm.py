@@ -110,7 +110,7 @@ class GroqChatProvider(ChatProvider):
     ) -> None:
         settings = get_settings()
         self._api_key = api_key if api_key is not None else settings.groq_api_key
-        self._model = model or settings.groq_model or "llama-3.3-70b-versatile"
+        self._model = model or settings.groq_model or "openai/gpt-oss-120b"
         self._timeout = timeout
         self._client = client
         self._max_retries = max(0, max_retries)

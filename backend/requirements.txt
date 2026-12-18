@@ -6,6 +6,7 @@ supabase
 httpx
 structlog
 pyyaml
+slowapi
 pytest
 pytest-asyncio
 ruff

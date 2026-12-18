@@ -16,6 +16,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.core import supabase_client
+from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.errors import AppError
 from app.core.pii import redact_pii
 from app.engine import router as router_module
@@ -24,6 +25,20 @@ from app.engine.llm import GeminiEmbeddingProvider
 from app.engine.router import match_tier1_rule
 from app.engine.schemas import ChatResponse
 from app.main import app
+
+TEST_EMPLOYEE = AuthenticatedUser(
+    user_id="00000000-0000-4000-8000-000000000001",
+    email="employee@northstar.internal",
+    role="employee",
+)
+
+
+@pytest.fixture(autouse=True)
+def _override_auth():
+    app.dependency_overrides[get_current_user] = lambda: TEST_EMPLOYEE
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
 
 # ---------------------------------------------------------------------------
 # PII redaction

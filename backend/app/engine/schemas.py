@@ -5,11 +5,23 @@ from __future__ import annotations
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.config import get_settings
 
 TierUsed = Literal["tier1_rule", "tier2_cache", "tier3_rag_llm", "tool_call", "refusal"]
+TicketPriority = Literal["P1", "P2", "P3", "P4"]
+TicketCategory = Literal[
+    "network",
+    "identity",
+    "hardware",
+    "software",
+    "security",
+    "general",
+    "collaboration",
+    "lifecycle",
+    "infra",
+]
 
 
 def _default_domain_id() -> str:
@@ -90,3 +102,68 @@ class ChatResponse(BaseModel):
     citations: list[Citation | CacheCitation] = Field(default_factory=list)
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     telemetry: Telemetry
+
+
+class FeedbackRequest(BaseModel):
+    """Body for POST /api/v1/feedback."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message_id: UUID
+    rating: Literal[-1, 1]
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("comment")
+    @classmethod
+    def _comment_strip(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+
+class CreateTicketRequest(BaseModel):
+    """Body for POST /api/v1/tickets."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    category: TicketCategory
+    priority: TicketPriority
+    summary: str = Field(min_length=3, max_length=500)
+    error_code: str | None = Field(
+        default=None,
+        max_length=64,
+        pattern=r"^ERR_[A-Z0-9_]+$",
+    )
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _normalize_category(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("priority", mode="before")
+    @classmethod
+    def _normalize_priority(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
+
+    @field_validator("summary")
+    @classmethod
+    def _summary_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("summary must not be blank")
+        return stripped
+
+    @field_validator("error_code", mode="before")
+    @classmethod
+    def _normalize_error_code(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            stripped = value.strip().upper()
+            return stripped or None
+        return value

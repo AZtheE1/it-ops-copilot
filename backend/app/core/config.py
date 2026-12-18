@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     gemini_api_key: str = ""
     gemini_embed_model: str = "gemini-embedding-001"
     default_domain_id: str = "enterprise_it"
@@ -75,7 +75,7 @@ class Settings(BaseSettings):
                 "Groq is not configured. Set GROQ_API_KEY in backend/.env.",
                 status_code=503,
             )
-        model = self.groq_model.strip() or "llama-3.3-70b-versatile"
+        model = self.groq_model.strip() or "openai/gpt-oss-120b"
         return api_key, model
 
 

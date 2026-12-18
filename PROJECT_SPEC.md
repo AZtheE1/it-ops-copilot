@@ -51,7 +51,7 @@ Tier 3: Hybrid RAG (RPC `match_document_chunks_hybrid`: pgvector + tsvector + er
         ▼
 Guardrails (Wrap chunks in <context> tags, strip injection cues, enforce token budget)
         ▼
-LLM Provider (Groq API: llama-3.3-70b-versatile) — grounded answer + inline [DOC-CODE] citations
+LLM Provider (Groq API: openai/gpt-oss-120b) — grounded answer + inline [DOC-CODE] citations
         ▼
 Persist `messages` + `audit_traces` ──► Return typed JSON / SSE stream
 ```
@@ -67,7 +67,7 @@ Persist `messages` + `audit_traces` ──► Return typed JSON / SSE stream
 | **HTTP Client** | `httpx` | Async calls to Groq / Gemini REST APIs |
 | **Database / Vector / Search** | Supabase (PostgreSQL + `pgvector` + `tsvector`) | Single DB for vectors, FTS, Auth, RLS, tickets, audit logs |
 | **Embedding Model** | `gemini-embedding-001` (Gemini API) | **Pinned to 768 dimensions** via `outputDimensionality: 768` (`vector(768)`) |
-| **Chat LLM** | Groq API (`llama-3.3-70b-versatile`) | OpenAI-compatible endpoint; controlled via `.env` (`GROQ_MODEL`); wired in v0.2 |
+| **Chat LLM** | Groq API (`openai/gpt-oss-120b`) | OpenAI-compatible endpoint; controlled via `.env` (`GROQ_MODEL`); wired in v0.2 |
 | **Frontend** | Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS | Package manager: `pnpm`; deploy: Vercel |
 | **UI Reference** | `stitch_northstar_it_ops_copilot/` (Google Stitch 3-column layout export) | Light mode slate/indigo, Inter + JetBrains Mono |
 | **Testing & CI** | `pytest` + `ruff` + GitHub Actions | Unit tests run offline with mocks; eval runs on demand/CI |
