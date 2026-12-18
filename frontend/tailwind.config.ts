@@ -1,0 +1,103 @@
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  content: ["./src/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        primary: "#4F46E5",
+        "on-primary": "#FFFFFF",
+        "primary-container": "#EEF2FF",
+        "on-primary-container": "#312E81",
+        secondary: "#475569",
+        "on-secondary": "#FFFFFF",
+        "secondary-container": "#F1F5F9",
+        "on-secondary-container": "#1E293B",
+        surface: "#F8FAFC",
+        "on-surface": "#0F172A",
+        "surface-container-lowest": "#FFFFFF",
+        "surface-container-low": "#F1F5F9",
+        "surface-container": "#E2E8F0",
+        "surface-container-high": "#CBD5E1",
+        "on-surface-variant": "#475569",
+        outline: "#64748B",
+        "outline-variant": "#E2E8F0",
+        success: "#047857",
+        "on-success": "#FFFFFF",
+        "success-container": "#ECFDF5",
+        "on-success-container": "#065F46",
+        warning: "#B45309",
+        "on-warning": "#FFFFFF",
+        "warning-container": "#FFFBEB",
+        "on-warning-container": "#92400E",
+        error: "#B91C1C",
+        "on-error": "#FFFFFF",
+        "error-container": "#FEF2F2",
+        "on-error-container": "#991B1B",
+      },
+      borderRadius: {
+        sm: "4px",
+        DEFAULT: "6px",
+        md: "8px",
+        lg: "12px",
+        full: "9999px",
+      },
+      spacing: {
+        xs: "4px",
+        sm: "8px",
+        md: "12px",
+        lg: "16px",
+        xl: "24px",
+        "2xl": "32px",
+      },
+      fontFamily: {
+        display: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        headline: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        title: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        body: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        label: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
+        mono: [
+          "var(--font-jetbrains-mono)",
+          "JetBrains Mono",
+          "ui-monospace",
+          "SFMono-Regular",
+          "monospace",
+        ],
+      },
+      fontSize: {
+        "display-md": ["28px", { lineHeight: "34px", letterSpacing: "-0.5px", fontWeight: "600" }],
+        "headline-lg": [
+          "20px",
+          { lineHeight: "28px", letterSpacing: "-0.25px", fontWeight: "600" },
+        ],
+        "headline-md": [
+          "16px",
+          { lineHeight: "24px", letterSpacing: "-0.15px", fontWeight: "600" },
+        ],
+        "title-md": ["14px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "600" }],
+        "body-md": ["14px", { lineHeight: "22px", letterSpacing: "0px", fontWeight: "400" }],
+        "body-sm": ["13px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "400" }],
+        "label-lg": ["13px", { lineHeight: "18px", letterSpacing: "0px", fontWeight: "500" }],
+        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.1px", fontWeight: "500" }],
+        "label-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.3px", fontWeight: "600" }],
+        "mono-md": ["13px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "500" }],
+        "mono-sm": ["12px", { lineHeight: "16px", letterSpacing: "0px", fontWeight: "500" }],
+        "mono-xs": ["12px", { lineHeight: "16px", letterSpacing: "0px", fontWeight: "500" }],
+      },
+      boxShadow: {
+        xs: "0 1px 2px 0 rgb(15 23 42 / 0.05)",
+      },
+      transitionDuration: {
+        "state-change": "120ms",
+        "drawer-toggle": "200ms",
+      },
+      transitionTimingFunction: {
+        "state-change": "ease-out",
+        "drawer-toggle": "cubic-bezier(0.2, 0, 0, 1)",
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;
