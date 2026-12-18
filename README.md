@@ -10,9 +10,19 @@
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+## Live Demo
+
+- **Web App:** https://it-ops-copilot-nine.vercel.app
+- **API Health:** https://it-ops-copilot.onrender.com/health
+- **API Docs:** https://it-ops-copilot.onrender.com/docs
+
+> *Render free tier may take ~30–60s to wake on first request.*
+
+---
+
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
 
-> **Current status: v0.5 complete (offline gates green; live eval benchmark pending awake Supabase run).** What actually runs today: PII/secret redaction, Supabase JWT verification with server-side `profiles.role` resolution, per-user/IP chat rate limiting (`20/minute`), Tier-1 deterministic rule routing, Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, deterministic Pydantic-validated ticket/SLA tools, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, conversation/message/feedback persistence, best-effort `audit_traces` logging, `/health`, `/api/v1/chat`, and the protected `/api/v1/*` RBAC routes (103 offline tests passing, `ruff` clean, 45-case golden eval offline gate passing). The Next.js 15 frontend under `frontend/` ports the Stitch slate/indigo 3-column workbench with Supabase Auth, role-scoped navigation, chat with citation chips and feedback, the collapsible Trace Inspector, and `/docs`, `/rules`, `/tickets`, and `/admin/traces` (`pnpm lint` and `pnpm build` pass). GitHub Actions CI (`.github/workflows/ci.yml`) runs backend, frontend, and secret-scan checks on every push.
+> **Current status: v0.5 complete (offline gates green; live eval benchmark pending full golden eval run).** What actually runs today: PII/secret redaction, Supabase JWT verification with server-side `profiles.role` resolution, per-user/IP chat rate limiting (`20/minute`), Tier-1 deterministic rule routing (word-boundary matching + 60s TTL rules cache), Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, deterministic Pydantic-validated ticket/SLA tools, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, conversation/message/feedback persistence, best-effort `audit_traces` logging, `/health`, `/api/v1/chat`, and the protected `/api/v1/*` RBAC routes (105 offline tests passing, `ruff` clean, 45-case golden eval offline gate passing). The Next.js 15 frontend under `frontend/` ports the Stitch slate/indigo 3-column workbench with Supabase Auth (email/password + GitHub & Google OAuth), role-scoped navigation, chat with citation chips and feedback, the collapsible Trace Inspector, and `/docs`, `/rules`, `/tickets`, and `/admin/traces` (`pnpm lint` and `pnpm build` pass). GitHub Actions CI (`.github/workflows/ci.yml`) runs backend, frontend, and secret-scan checks on every push.
 
 ---
 
@@ -67,11 +77,19 @@ flowchart TD
 | **HTTP Client** | `httpx` | Async Gemini and Groq REST calls |
 | **Logging / Observability** | `structlog` (JSON) + `audit_traces` | Request IDs on responses and logs |
 | **Frontend** | Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS | v0.4; built from the `stitch_northstar_it_ops_copilot/` design export (slate/indigo, Inter + JetBrains Mono) |
-| **Testing / CI** | `pytest` + `pytest-asyncio` + `ruff` + GitHub Actions | 103 offline unit tests; eval CI lands in v0.5 |
+| **Testing / CI** | `pytest` + `pytest-asyncio` + `ruff` + GitHub Actions | 105 offline unit tests; eval + secret-scan CI in `.github/workflows/ci.yml` |
 
 ---
 
 ## Security Checklist
+
+## Security & Routing Verification
+
+- **JWT auth enforced on all `/api/v1/*`:** `get_current_user()` verifies the Supabase JWT via `auth.get_user()` and resolves `profiles.role` server-side from `sub`; missing or invalid tokens return `401`.
+- **RBAC filtered inside SQL before LLM context:** `match_document_chunks_hybrid` and `match_semantic_cache` filter `access_level = 'public' OR p_user_role = 'it_admin'` inside the `eligible` CTE before ranking.
+- **PII/secret redaction:** `redact_pii()` masks emails, passwords, bearer tokens, and AWS/Groq/Gemini/OpenAI-style keys before routing, logging, or LLM calls.
+- **Prompt-injection refusal:** `check_prompt_injection()` (including base64-decoded blocks) and retrieval gating refuse jailbreaks and unsupported queries with `tier_used = "refusal"` before calling Groq.
+- **Rate limiting:** `/api/v1/chat` enforces `20 req/min` per user/IP via `slowapi` with `429 RATE_LIMIT_EXCEEDED` and `Retry-After`.
 
 Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per milestone:
 
@@ -105,11 +123,11 @@ Run with `cd backend && python -m evals.run_eval --mode offline` (deterministic 
 
 | System Variant | Overall Accuracy | Exact Error-Code Hit | RBAC Leak Rate | Refusal Accuracy | p50 Latency | Est. Cost / 1k Queries |
 |---|---|---|---|---|---|---|
-| LLM-Only (No RAG) | Pending live run | Pending live run | N/A | Pending live run | Pending live run | Pending live run |
-| Naive Vector RAG | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
-| **Hybrid RRF + Router (Ours)** | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
+| LLM-Only (No RAG) | Pending full golden eval run | Pending full golden eval run | N/A | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
+| Naive Vector RAG | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
+| **Hybrid RRF + Router (Ours)** | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
 
-> All live benchmark cells remain **Pending live run** until `python -m evals.run_eval --mode live` is executed against an awake Supabase deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking.
+> All live benchmark cells remain **Pending full golden eval run** until `python -m evals.run_eval --mode live` is executed against an awake Supabase deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking.
 
 ---
 
