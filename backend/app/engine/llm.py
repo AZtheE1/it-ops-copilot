@@ -1,6 +1,7 @@
 """Provider interfaces and the Gemini embedding provider.
 
-v0.1 wires embeddings only (Gemini `text-embedding-004`, locked to 768 dims).
+v0.1 wires embeddings only (Gemini `gemini-embedding-001`, pinned to 768 dims
+via `outputDimensionality: 768` in the `embedContent` request).
 Groq chat generation is implemented against the `ChatProvider` interface in v0.2.
 """
 
@@ -52,7 +53,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
     ) -> None:
         settings = get_settings()
         self._api_key = api_key if api_key is not None else settings.gemini_api_key
-        self._model = model or settings.gemini_embed_model or "text-embedding-004"
+        self._model = model or settings.gemini_embed_model or "gemini-embedding-001"
         self._timeout = timeout
         self._client = client
 
@@ -66,6 +67,8 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
             )
 
         url = f"{GEMINI_API_BASE}/models/{self._model}:embedContent"
+        # `gemini-embedding-001` defaults to 3072 dims, so the request must
+        # explicitly pin `outputDimensionality` to 768 to match `vector(768)`.
         payload: dict[str, Any] = {
             "model": f"models/{self._model}",
             "content": {"parts": [{"text": text}]},

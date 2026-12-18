@@ -6,13 +6,13 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Supabase pgvector](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Groq](https://img.shields.io/badge/Groq-llama--3.3--70b-F55036)](https://groq.com/)
-[![Gemini Embeddings](https://img.shields.io/badge/Gemini-text--embedding--004-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Gemini Embeddings](https://img.shields.io/badge/Gemini-gemini--embedding--001-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
 
-> **Current status: v0.1 code complete, tested offline.** What actually runs today: PII/secret redaction, Tier-1 deterministic rule routing, best-effort audit logging, Gemini embedding backfill (`ingest.py`), `/health`, and `/api/v1/chat` (28 offline tests passing, `ruff` clean). Tier-2 cache lookup, Tier-3 hybrid RAG, tool calls, Groq generation, JWT auth, and the frontend are **not wired yet** — a Tier-1 miss returns `tier_used: "refusal"` until v0.2. The live `ingest.py --dry-run` check requires a configured Supabase project in `backend/.env`. See the [Milestone Roadmap](#milestone-roadmap).
+> **Current status: v0.1 complete and live-verified.** What actually runs today: PII/secret redaction, Tier-1 deterministic rule routing, best-effort audit logging, Gemini `gemini-embedding-001` embedding backfill (`ingest.py` — 24 `document_chunks` and 3 `semantic_cache` rows populated with 768-dim vectors), `/health`, and `/api/v1/chat` (28 tests passing, `ruff` clean). Tier-2 cache lookup, Tier-3 hybrid RAG, tool calls, Groq generation, JWT auth, and the frontend are **not wired yet** — a Tier-1 miss returns `tier_used: "refusal"` until v0.2. See the [Milestone Roadmap](#milestone-roadmap).
 
 ---
 
@@ -62,7 +62,7 @@ flowchart TD
 | **Backend** | Python 3.12 + FastAPI + Uvicorn | Async endpoints, OpenAPI docs at `/docs` |
 | **Database / Search** | Supabase (PostgreSQL) + `pgvector` + `tsvector` | One database for vectors, full-text search, RLS, tickets, and audit logs |
 | **Chat LLM** | Groq API — `llama-3.3-70b-versatile` | OpenAI-compatible endpoint; wired in v0.2 via the `ChatProvider` interface |
-| **Embeddings** | Gemini API — `text-embedding-004` | Locked to **768 dimensions** (`vector(768)`); backfill wired in v0.1 via `ingest.py` |
+| **Embeddings** | Gemini API — `gemini-embedding-001` | Pinned to **768 dimensions** via `outputDimensionality: 768` (`vector(768)`); backfill wired in v0.1 via `ingest.py` |
 | **Validation / Config** | Pydantic v2 + `pydantic-settings` | Typed I/O; env keys validated at call time so offline tests need no `.env` |
 | **HTTP Client** | `httpx` | Async Gemini REST calls; Groq REST calls in v0.2 |
 | **Logging / Observability** | `structlog` (JSON) + `audit_traces` | Request IDs on responses and logs |
@@ -119,7 +119,7 @@ Run in v0.5 with `python -m evals.run_eval` against `backend/evals/golden_set.js
 
 - Python 3.12+ (tested locally on Python 3.14)
 - A Supabase project (Postgres with the `vector` extension available)
-- A Gemini API key for embeddings (`text-embedding-004`)
+- A Gemini API key for embeddings (`gemini-embedding-001`, pinned to 768 dimensions)
 - A Groq API key for v0.2 chat generation (not called in v0.1; keep the placeholder in `.env`)
 
 ### 1. Create the database schema and seed data
@@ -150,7 +150,7 @@ Fill in `backend/.env` (never commit it):
 | `GROQ_API_KEY` | Groq API key (reserved for v0.2 chat generation) |
 | `GROQ_MODEL` | Chat model, default `llama-3.3-70b-versatile` |
 | `GEMINI_API_KEY` | Gemini API key used by `ingest.py` |
-| `GEMINI_EMBED_MODEL` | Embedding model, default `text-embedding-004` (768 dims) |
+| `GEMINI_EMBED_MODEL` | Embedding model, default `gemini-embedding-001` (pinned to 768 dims via `outputDimensionality`) |
 | `DEFAULT_DOMAIN_ID` | Default chat domain, `enterprise_it` |
 | `CORS_ORIGINS` | Comma-separated frontend allowlist, default `http://localhost:3000` |
 

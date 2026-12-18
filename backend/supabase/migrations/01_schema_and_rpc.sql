@@ -1,516 +1,448 @@
+-- ============================================================================
 -- 01_schema_and_rpc.sql
--- Northstar Labs IT Ops Copilot — schema, RLS, and hybrid retrieval RPCs.
--- Source of truth: PROJECT_SPEC.md Section 5.
+-- Enterprise IT Ops Copilot — Supabase PostgreSQL Schema, RLS & Hybrid Search
+-- Run in Supabase SQL Editor FIRST (before 02_seed_data.sql).
+-- Embedding dimension defaults to 768 (compatible with Gemini text-embedding-004
+-- and Ollama nomic-embed-text). Change vector(768) if using 1536-dim models.
+-- ============================================================================
 
-create extension if not exists vector;
-create extension if not exists pgcrypto;
+-- 1. Extensions
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS vector;
 
--- ---------------------------------------------------------------------------
--- Enums
--- ---------------------------------------------------------------------------
-do $$ begin
-  create type user_role as enum ('employee', 'it_admin');
-exception when duplicate_object then null; end $$;
+-- 2. Enums
+DO $$ BEGIN
+  CREATE TYPE user_role AS ENUM ('employee', 'it_admin');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-do $$ begin
-  create type doc_access_level as enum ('public', 'it_admin');
-exception when duplicate_object then null; end $$;
+DO $$ BEGIN
+  CREATE TYPE doc_access_level AS ENUM ('public', 'it_admin');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-do $$ begin
-  create type chat_tier as enum ('tier1_rule', 'tier2_cache', 'tier3_rag_llm', 'tool_call', 'refusal');
-exception when duplicate_object then null; end $$;
+DO $$ BEGIN
+  CREATE TYPE chat_tier AS ENUM ('tier1_rule', 'tier2_cache', 'tier3_rag_llm', 'tool_call', 'refusal');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-do $$ begin
-  create type ticket_priority as enum ('P1', 'P2', 'P3', 'P4');
-exception when duplicate_object then null; end $$;
+DO $$ BEGIN
+  CREATE TYPE ticket_priority AS ENUM ('P1', 'P2', 'P3', 'P4');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-do $$ begin
-  create type ticket_status as enum ('open', 'in_progress', 'waiting_user', 'resolved', 'closed');
-exception when duplicate_object then null; end $$;
+DO $$ BEGIN
+  CREATE TYPE ticket_status AS ENUM ('open', 'in_progress', 'waiting_user', 'resolved', 'closed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- ---------------------------------------------------------------------------
--- Tables (12)
--- ---------------------------------------------------------------------------
-
--- 1. domains
-create table if not exists domains (
-  id          text primary key,
-  name        text not null,
-  description text,
-  is_active   boolean not null default true,
-  created_at  timestamptz not null default now()
+-- 3. Domains (keeps the core engine domain-agnostic)
+CREATE TABLE IF NOT EXISTS domains (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  description TEXT,
+  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. profiles (role is always server-side; never taken from signup metadata)
-create table if not exists profiles (
-  id         uuid primary key references auth.users (id) on delete cascade,
-  email      text,
-  full_name  text,
-  department text,
-  role       user_role not null default 'employee',
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+-- 4. User Profiles (extends Supabase auth.users)
+CREATE TABLE IF NOT EXISTS profiles (
+  id          UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email       TEXT UNIQUE NOT NULL,
+  full_name   TEXT NOT NULL,
+  department  TEXT NOT NULL DEFAULT 'Engineering',
+  role        user_role NOT NULL DEFAULT 'employee',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3. rules (Tier-1 deterministic router)
-create table if not exists rules (
-  id          uuid primary key default gen_random_uuid(),
-  domain_id   text not null references domains (id) on delete cascade,
-  rule_key    text not null,
-  category    text not null,
-  match_type  text not null check (match_type in ('keyword', 'regex', 'exact')),
-  patterns    text[] not null default '{}',
-  reply_text  text not null,
-  action_hint text,
-  priority    integer not null default 100,
-  is_active   boolean not null default true,
-  created_at  timestamptz not null default now(),
-  unique (domain_id, rule_key)
-);
-
-create index if not exists idx_rules_domain_active_priority
-  on rules (domain_id, is_active, priority);
-
--- 4. semantic_cache (Tier-2, 768-dim embeddings)
-create table if not exists semantic_cache (
-  id           uuid primary key default gen_random_uuid(),
-  domain_id    text not null references domains (id) on delete cascade,
-  access_level doc_access_level not null default 'public',
-  question     text not null,
-  answer       text not null,
-  citations    jsonb not null default '[]'::jsonb,
-  embedding    vector(768),
-  hit_count    integer not null default 0,
-  created_at   timestamptz not null default now(),
-  expires_at   timestamptz
-);
-
--- 5. documents
-create table if not exists documents (
-  id           uuid primary key default gen_random_uuid(),
-  domain_id    text not null references domains (id) on delete cascade,
-  doc_code     text not null unique,
-  title        text not null,
-  category     text,
-  access_level doc_access_level not null default 'public',
-  version      text,
-  owner_team   text,
-  source_path  text,
-  is_active    boolean not null default true,
-  updated_at   timestamptz not null default now(),
-  created_at   timestamptz not null default now()
-);
-
--- 6. document_chunks (pgvector + generated tsvector full-text index)
-create table if not exists document_chunks (
-  id           uuid primary key default gen_random_uuid(),
-  document_id  uuid not null references documents (id) on delete cascade,
-  domain_id    text not null references domains (id) on delete cascade,
-  access_level doc_access_level not null default 'public',
-  chunk_index  integer not null,
-  section      text not null,
-  content      text not null,
-  error_codes  text[] not null default '{}',
-  token_count  integer,
-  embedding    vector(768),
-  fts          tsvector generated always as (
-                 to_tsvector(
-                   'english',
-                   coalesce(section, '') || ' ' || coalesce(content, '')
-                 )
-               ) stored,
-  metadata     jsonb not null default '{}'::jsonb,
-  created_at   timestamptz not null default now(),
-  unique (document_id, chunk_index)
-);
-
-create index if not exists idx_chunks_domain on document_chunks (domain_id);
-create index if not exists idx_chunks_fts on document_chunks using gin (fts);
-create index if not exists idx_chunks_error_codes on document_chunks using gin (error_codes);
-create index if not exists idx_chunks_embedding
-  on document_chunks using hnsw (embedding vector_cosine_ops);
-create index if not exists idx_cache_embedding
-  on semantic_cache using hnsw (embedding vector_cosine_ops);
-
--- 7. sla_policies
-create table if not exists sla_policies (
-  priority          ticket_priority primary key,
-  label             text not null,
-  first_response_hr numeric(6, 2) not null,
-  resolution_hr     numeric(6, 2) not null,
-  escalation_team   text not null,
-  examples          text[] not null default '{}'
-);
-
--- 8. tickets
-create table if not exists tickets (
-  id              uuid primary key default gen_random_uuid(),
-  ticket_number   text not null unique,
-  domain_id       text not null references domains (id) on delete cascade,
-  user_id         uuid references auth.users (id) on delete set null,
-  requester_name  text,
-  requester_email text,
-  category        text,
-  priority        ticket_priority not null default 'P3',
-  status          ticket_status not null default 'open',
-  error_code      text,
-  summary         text not null,
-  description     text,
-  assigned_to     text,
-  sla_due_at      timestamptz,
-  created_at      timestamptz not null default now(),
-  updated_at      timestamptz not null default now()
-);
-
-create index if not exists idx_tickets_user on tickets (user_id);
-
--- 9. conversations
-create table if not exists conversations (
-  id         uuid primary key default gen_random_uuid(),
-  domain_id  text not null references domains (id) on delete cascade,
-  user_id    uuid not null references auth.users (id) on delete cascade,
-  title      text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
--- 10. messages
-create table if not exists messages (
-  id                  uuid primary key default gen_random_uuid(),
-  conversation_id     uuid not null references conversations (id) on delete cascade,
-  role                text not null check (role in ('user', 'assistant', 'system')),
-  content             text not null,
-  tier_used           chat_tier,
-  citations           jsonb not null default '[]'::jsonb,
-  tool_calls          jsonb not null default '[]'::jsonb,
-  latency_ms          integer,
-  prompt_tokens       integer,
-  completion_tokens   integer,
-  estimated_cost_usd  numeric(12, 6),
-  created_at          timestamptz not null default now()
-);
-
-create index if not exists idx_messages_conversation on messages (conversation_id, created_at);
-
--- 11. chat_feedback
-create table if not exists chat_feedback (
-  id         uuid primary key default gen_random_uuid(),
-  message_id uuid not null references messages (id) on delete cascade,
-  user_id    uuid references auth.users (id) on delete set null,
-  rating     integer not null check (rating in (-1, 1)),
-  comment    text,
-  created_at timestamptz not null default now()
-);
-
--- 12. audit_traces
-create table if not exists audit_traces (
-  id                   uuid primary key default gen_random_uuid(),
-  request_id           text not null,
-  conversation_id      uuid,
-  user_id              uuid,
-  domain_id            text,
-  user_role_snapshot   user_role,
-  tier_fired           chat_tier not null,
-  matched_rule_key     text,
-  retrieved_chunk_ids  uuid[] not null default '{}',
-  top_score            double precision,
-  pii_redacted         boolean not null default false,
-  injection_flagged    boolean not null default false,
-  latency_ms           integer,
-  created_at           timestamptz not null default now()
-);
-
-create index if not exists idx_audit_traces_created on audit_traces (created_at desc);
-create index if not exists idx_audit_traces_request on audit_traces (request_id);
-
--- ---------------------------------------------------------------------------
--- Auth helper: profile bootstrap trigger
--- ---------------------------------------------------------------------------
-create or replace function handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  insert into profiles (id, email, full_name, department, role)
-  values (
-    new.id,
-    new.email,
-    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
-    coalesce(new.raw_user_meta_data ->> 'department', ''),
-    'employee'::user_role
+-- Auto-create profile when a new Supabase Auth user signs up
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, full_name, role)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
+    'employee' -- Never trust client-supplied role at signup
   )
-  on conflict (id) do nothing;
-  return new;
-end;
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
 $$;
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function handle_new_user();
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
 
--- ---------------------------------------------------------------------------
--- RLS: enabled on all 12 tables
--- ---------------------------------------------------------------------------
-create or replace function is_it_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1 from profiles p where p.id = auth.uid() and p.role = 'it_admin'
-  );
+-- Helper: current authenticated user's role
+CREATE OR REPLACE FUNCTION current_user_role()
+RETURNS user_role LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE((SELECT role FROM public.profiles WHERE id = auth.uid()), 'employee'::user_role);
 $$;
 
-alter table domains enable row level security;
-alter table profiles enable row level security;
-alter table rules enable row level security;
-alter table semantic_cache enable row level security;
-alter table documents enable row level security;
-alter table document_chunks enable row level security;
-alter table sla_policies enable row level security;
-alter table tickets enable row level security;
-alter table conversations enable row level security;
-alter table messages enable row level security;
-alter table chat_feedback enable row level security;
-alter table audit_traces enable row level security;
+-- 5. Tier 1 — Deterministic Keyword / Regex Rules
+CREATE TABLE IF NOT EXISTS rules (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  domain_id    TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  rule_key     TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  match_type   TEXT NOT NULL CHECK (match_type IN ('keyword', 'regex', 'exact')),
+  patterns     TEXT[] NOT NULL,
+  reply_text   TEXT NOT NULL,
+  action_hint  TEXT,                    -- e.g. 'open_ticket_modal', 'reset_mfa_link'
+  priority     INT NOT NULL DEFAULT 100, -- Lower number runs first
+  is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (domain_id, rule_key)
+);
 
-drop policy if exists domains_read on domains;
-create policy domains_read on domains for select to authenticated using (is_active);
+CREATE INDEX IF NOT EXISTS idx_rules_domain_priority ON rules(domain_id, priority) WHERE is_active = TRUE;
 
-drop policy if exists profiles_read_own on profiles;
-create policy profiles_read_own on profiles for select to authenticated
-  using (id = (select auth.uid()) or is_it_admin());
-drop policy if exists profiles_update_own on profiles;
-create policy profiles_update_own on profiles for update to authenticated
-  using (id = (select auth.uid())) with check (id = (select auth.uid()));
+-- 6. Tier 2 — Semantic FAQ / Response Cache
+CREATE TABLE IF NOT EXISTS semantic_cache (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  domain_id    TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  access_level doc_access_level NOT NULL DEFAULT 'public',
+  question     TEXT NOT NULL,
+  answer       TEXT NOT NULL,
+  citations    JSONB NOT NULL DEFAULT '[]'::jsonb,
+  embedding    vector(768),
+  hit_count    INT NOT NULL DEFAULT 0,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at   TIMESTAMPTZ
+);
 
-drop policy if exists rules_read_active on rules;
-create policy rules_read_active on rules for select to authenticated using (is_active);
-drop policy if exists rules_admin_all on rules;
-create policy rules_admin_all on rules for all to authenticated
-  using (is_it_admin()) with check (is_it_admin());
+CREATE INDEX IF NOT EXISTS idx_semantic_cache_embedding
+  ON semantic_cache USING hnsw (embedding vector_cosine_ops);
 
-drop policy if exists cache_read_scoped on semantic_cache;
-create policy cache_read_scoped on semantic_cache for select to authenticated
-  using (access_level = 'public' or is_it_admin());
-drop policy if exists cache_admin_all on semantic_cache;
-create policy cache_admin_all on semantic_cache for all to authenticated
-  using (is_it_admin()) with check (is_it_admin());
+-- 7. Knowledge Documents & Chunks (Tier 3 Hybrid RAG)
+CREATE TABLE IF NOT EXISTS documents (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  domain_id    TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  doc_code     TEXT NOT NULL,
+  title        TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  access_level doc_access_level NOT NULL DEFAULT 'public',
+  version      TEXT NOT NULL DEFAULT '1.0',
+  owner_team   TEXT NOT NULL DEFAULT 'IT Operations',
+  source_path  TEXT,
+  is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (domain_id, doc_code)
+);
 
-drop policy if exists documents_read_scoped on documents;
-create policy documents_read_scoped on documents for select to authenticated
-  using (is_active and (access_level = 'public' or is_it_admin()));
-drop policy if exists documents_admin_all on documents;
-create policy documents_admin_all on documents for all to authenticated
-  using (is_it_admin()) with check (is_it_admin());
+CREATE TABLE IF NOT EXISTS document_chunks (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id  UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  domain_id    TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  access_level doc_access_level NOT NULL DEFAULT 'public',
+  chunk_index  INT NOT NULL,
+  section      TEXT NOT NULL,
+  content      TEXT NOT NULL,
+  error_codes  TEXT[] NOT NULL DEFAULT '{}'::text[],
+  token_count  INT NOT NULL DEFAULT 0,
+  embedding    vector(768),
+  fts          tsvector GENERATED ALWAYS AS (
+                 setweight(to_tsvector('english', COALESCE(section, '')), 'A') ||
+                 setweight(to_tsvector('english', COALESCE(content, '')), 'B')
+               ) STORED,
+  metadata     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (document_id, chunk_index)
+);
 
-drop policy if exists chunks_read_scoped on document_chunks;
-create policy chunks_read_scoped on document_chunks for select to authenticated
-  using (access_level = 'public' or is_it_admin());
-drop policy if exists chunks_admin_all on document_chunks;
-create policy chunks_admin_all on document_chunks for all to authenticated
-  using (is_it_admin()) with check (is_it_admin());
+CREATE INDEX IF NOT EXISTS idx_chunks_fts ON document_chunks USING gin(fts);
+CREATE INDEX IF NOT EXISTS idx_chunks_error_codes ON document_chunks USING gin(error_codes);
+CREATE INDEX IF NOT EXISTS idx_chunks_domain_access ON document_chunks(domain_id, access_level);
+CREATE INDEX IF NOT EXISTS idx_chunks_embedding
+  ON document_chunks USING hnsw (embedding vector_cosine_ops);
 
-drop policy if exists sla_read on sla_policies;
-create policy sla_read on sla_policies for select to authenticated using (true);
+-- 8. SLA Policies (Deterministic Tool-Call Lookup)
+CREATE TABLE IF NOT EXISTS sla_policies (
+  priority          ticket_priority PRIMARY KEY,
+  label             TEXT NOT NULL,
+  first_response_hr NUMERIC(5,2) NOT NULL,
+  resolution_hr     NUMERIC(6,2) NOT NULL,
+  escalation_team   TEXT NOT NULL,
+  examples          TEXT NOT NULL
+);
 
-drop policy if exists tickets_read_own on tickets;
-create policy tickets_read_own on tickets for select to authenticated
-  using (user_id = (select auth.uid()) or is_it_admin());
-drop policy if exists tickets_insert_own on tickets;
-create policy tickets_insert_own on tickets for insert to authenticated
-  with check (user_id = (select auth.uid()) or is_it_admin());
-drop policy if exists tickets_admin_update on tickets;
-create policy tickets_admin_update on tickets for update to authenticated
-  using (is_it_admin()) with check (is_it_admin());
+-- 9. Mock IT Tickets (Tool-Calling Target)
+CREATE TABLE IF NOT EXISTS tickets (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_number  TEXT UNIQUE NOT NULL,
+  domain_id      TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  user_id        UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  requester_name TEXT NOT NULL,
+  requester_email TEXT NOT NULL,
+  category       TEXT NOT NULL,
+  priority       ticket_priority NOT NULL DEFAULT 'P3',
+  status         ticket_status NOT NULL DEFAULT 'open',
+  error_code     TEXT,
+  summary        TEXT NOT NULL,
+  description    TEXT,
+  assigned_to    TEXT NOT NULL DEFAULT 'IT Service Desk',
+  sla_due_at     TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-drop policy if exists conversations_own on conversations;
-create policy conversations_own on conversations for all to authenticated
-  using (user_id = (select auth.uid()) or is_it_admin())
-  with check (user_id = (select auth.uid()) or is_it_admin());
+CREATE INDEX IF NOT EXISTS idx_tickets_number ON tickets(ticket_number);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
 
-drop policy if exists messages_own on messages;
-create policy messages_own on messages for all to authenticated
-  using (
-    exists (
-      select 1 from conversations c
-      where c.id = messages.conversation_id
-        and (c.user_id = (select auth.uid()) or is_it_admin())
-    )
-  )
-  with check (
-    exists (
-      select 1 from conversations c
-      where c.id = messages.conversation_id
-        and (c.user_id = (select auth.uid()) or is_it_admin())
-    )
-  );
+-- 10. Conversations, Messages & Feedback
+CREATE TABLE IF NOT EXISTS conversations (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  domain_id   TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+  user_id     UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL DEFAULT 'New IT Chat',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-drop policy if exists feedback_own on chat_feedback;
-create policy feedback_own on chat_feedback for all to authenticated
-  using (user_id = (select auth.uid()) or is_it_admin())
-  with check (user_id = (select auth.uid()) or is_it_admin());
+CREATE TABLE IF NOT EXISTS messages (
+  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id    UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  role               TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'tool')),
+  content            TEXT NOT NULL,
+  tier_used          chat_tier,
+  citations          JSONB NOT NULL DEFAULT '[]'::jsonb,
+  tool_calls         JSONB NOT NULL DEFAULT '[]'::jsonb,
+  latency_ms         INT,
+  prompt_tokens      INT DEFAULT 0,
+  completion_tokens  INT DEFAULT 0,
+  estimated_cost_usd NUMERIC(10,6) DEFAULT 0,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-drop policy if exists audit_admin_read on audit_traces;
-create policy audit_admin_read on audit_traces for select to authenticated
-  using (is_it_admin());
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, created_at);
 
--- ---------------------------------------------------------------------------
--- RPC 1: Hybrid RAG retrieval (pgvector + tsvector + exact error_codes via RRF)
--- Security invariant: RBAC filter runs inside the `eligible` CTE BEFORE ranking.
--- ---------------------------------------------------------------------------
-create or replace function match_document_chunks_hybrid(
-  p_domain_id        text,
-  p_query_text       text,
-  p_query_embedding  vector(768),
-  p_user_role        user_role,
-  p_match_count      integer default 6,
-  p_rrf_k            integer default 60,
-  p_full_text_weight double precision default 1.0,
-  p_semantic_weight  double precision default 1.0
+CREATE TABLE IF NOT EXISTS chat_feedback (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id  UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id     UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  rating      SMALLINT NOT NULL CHECK (rating IN (-1, 1)),
+  comment     TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (message_id, user_id)
+);
+
+-- 11. Observability / Audit Traces
+CREATE TABLE IF NOT EXISTS audit_traces (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id          TEXT NOT NULL,
+  conversation_id     UUID REFERENCES conversations(id) ON DELETE SET NULL,
+  user_id             UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  domain_id           TEXT NOT NULL REFERENCES domains(id),
+  user_role_snapshot  user_role NOT NULL,
+  tier_fired          chat_tier NOT NULL,
+  matched_rule_key    TEXT,
+  retrieved_chunk_ids UUID[] NOT NULL DEFAULT '{}'::uuid[],
+  top_score           NUMERIC(6,4),
+  pii_redacted        BOOLEAN NOT NULL DEFAULT FALSE,
+  injection_flagged   BOOLEAN NOT NULL DEFAULT FALSE,
+  latency_ms          INT,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 12. Hybrid Search RPC (pgvector + tsvector via Reciprocal Rank Fusion)
+-- SECURITY INVOKER ensures caller privileges apply; explicit p_user_role filter
+-- guarantees restricted 'it_admin' chunks are NEVER returned to 'employee'.
+DROP FUNCTION IF EXISTS match_document_chunks_hybrid(
+  TEXT, TEXT, vector, user_role, INT, INT, FLOAT, FLOAT
+);
+CREATE OR REPLACE FUNCTION match_document_chunks_hybrid(
+  p_domain_id         TEXT,
+  p_query_text        TEXT,
+  p_query_embedding   vector(768),
+  p_user_role         user_role DEFAULT 'employee',
+  p_match_count       INT DEFAULT 6,
+  p_rrf_k             INT DEFAULT 60,
+  p_full_text_weight  FLOAT DEFAULT 1.0,
+  p_semantic_weight   FLOAT DEFAULT 1.0
 )
-returns table (
-  chunk_id     uuid,
-  document_id  uuid,
-  doc_code     text,
-  doc_title    text,
-  section      text,
-  content      text,
-  error_codes  text[],
+RETURNS TABLE (
+  chunk_id     UUID,
+  document_id  UUID,
+  doc_code     TEXT,
+  doc_title    TEXT,
+  section      TEXT,
+  content      TEXT,
+  error_codes  TEXT[],
   access_level doc_access_level,
-  rrf_score    double precision,
-  vec_sim      double precision,
-  fts_rank     double precision
+  rrf_score    FLOAT,
+  vec_sim      FLOAT,
+  fts_rank     FLOAT
 )
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  with eligible as (
-    select
-      c.id, c.document_id, c.section, c.content, c.error_codes,
-      c.access_level, c.embedding, c.fts,
-      d.doc_code, d.title as doc_title
-    from document_chunks c
-    join documents d on d.id = c.document_id
-    where c.domain_id = p_domain_id
-      and d.is_active
-      and (c.access_level = 'public' or p_user_role = 'it_admin')
+LANGUAGE sql STABLE AS $$
+  WITH allowed AS (
+    SELECT c.*, d.doc_code, d.title AS doc_title
+    FROM document_chunks c
+    JOIN documents d ON d.id = c.document_id
+    WHERE c.domain_id = p_domain_id
+      AND d.is_active = TRUE
+      AND (c.access_level = 'public' OR p_user_role = 'it_admin')
   ),
-  vec_ranked as (
-    select
-      e.id,
-      (1 - (e.embedding <=> p_query_embedding))::double precision as vec_sim,
-      row_number() over (order by e.embedding <=> p_query_embedding) as rnk
-    from eligible e
-    where e.embedding is not null
-    order by e.embedding <=> p_query_embedding
-    limit greatest(p_match_count * 4, 20)
+  full_text AS (
+    SELECT
+      id,
+      ts_rank_cd(fts, websearch_to_tsquery('english', p_query_text)) AS rank_score,
+      ROW_NUMBER() OVER (ORDER BY ts_rank_cd(fts, websearch_to_tsquery('english', p_query_text)) DESC) AS rank_ix
+    FROM allowed
+    WHERE fts @@ websearch_to_tsquery('english', p_query_text)
+       OR EXISTS (
+         SELECT 1 FROM unnest(error_codes) ec
+         WHERE p_query_text ILIKE '%' || ec || '%'
+       )
+    LIMIT p_match_count * 3
   ),
-  fts_ranked as (
-    select
-      e.id,
-      (
-        ts_rank_cd(e.fts, websearch_to_tsquery('english', coalesce(p_query_text, '')))
-        + case
-            when exists (
-              select 1 from unnest(e.error_codes) as ec
-              where ec <> '' and upper(coalesce(p_query_text, '')) like '%' || upper(ec) || '%'
-            ) then 1.0
-            else 0.0
-          end
-      )::double precision as fts_rank,
-      row_number() over (
-        order by
-          ts_rank_cd(e.fts, websearch_to_tsquery('english', coalesce(p_query_text, ''))) desc,
-          e.id
-      ) as rnk
-    from eligible e
-    where e.fts @@ websearch_to_tsquery('english', coalesce(p_query_text, ''))
-       or exists (
-            select 1 from unnest(e.error_codes) as ec
-            where ec <> '' and upper(coalesce(p_query_text, '')) like '%' || upper(ec) || '%'
-          )
-  ),
-  fused as (
-    select
-      coalesce(v.id, f.id) as id,
-      v.vec_sim,
-      f.fts_rank,
-      coalesce(p_semantic_weight / (p_rrf_k + v.rnk), 0)
-        + coalesce(p_full_text_weight / (p_rrf_k + f.rnk), 0) as rrf_score
-    from vec_ranked v
-    full outer join fts_ranked f on f.id = v.id
+  semantic AS (
+    SELECT
+      id,
+      (1 - (embedding <=> p_query_embedding)) AS sim_score,
+      ROW_NUMBER() OVER (ORDER BY embedding <=> p_query_embedding ASC) AS rank_ix
+    FROM allowed
+    WHERE embedding IS NOT NULL
+      AND p_query_embedding IS NOT NULL
+    ORDER BY embedding <=> p_query_embedding ASC
+    LIMIT p_match_count * 3
   )
-  select
-    e.id,
-    e.document_id,
-    e.doc_code,
-    e.doc_title,
-    e.section,
-    e.content,
-    e.error_codes,
-    e.access_level,
-    fused.rrf_score::double precision,
-    fused.vec_sim,
-    fused.fts_rank
-  from fused
-  join eligible e on e.id = fused.id
-  order by fused.rrf_score desc
-  limit p_match_count;
+  SELECT
+    a.id AS chunk_id,
+    a.document_id,
+    a.doc_code,
+    a.doc_title,
+    a.section,
+    a.content,
+    a.error_codes,
+    a.access_level,
+    (
+      COALESCE(p_full_text_weight / (p_rrf_k + ft.rank_ix), 0.0) +
+      COALESCE(p_semantic_weight / (p_rrf_k + s.rank_ix), 0.0)
+    )::FLOAT AS rrf_score,
+    COALESCE(s.sim_score, 0.0)::FLOAT AS vec_sim,
+    COALESCE(ft.rank_score, 0.0)::FLOAT AS fts_rank
+  FROM allowed a
+  LEFT JOIN full_text ft ON ft.id = a.id
+  LEFT JOIN semantic s ON s.id = a.id
+  WHERE ft.id IS NOT NULL OR s.id IS NOT NULL
+  ORDER BY rrf_score DESC
+  LIMIT p_match_count;
 $$;
 
--- ---------------------------------------------------------------------------
--- RPC 2: Semantic cache lookup (RBAC filtered, threshold default 0.90)
--- ---------------------------------------------------------------------------
-create or replace function match_semantic_cache(
-  p_domain_id       text,
+-- 13. Tier 2 Semantic Cache Lookup RPC
+DROP FUNCTION IF EXISTS match_semantic_cache(
+  TEXT, vector, user_role, FLOAT
+);
+CREATE OR REPLACE FUNCTION match_semantic_cache(
+  p_domain_id       TEXT,
   p_query_embedding vector(768),
-  p_user_role       user_role,
-  p_min_similarity  double precision default 0.90
+  p_user_role       user_role DEFAULT 'employee',
+  p_min_similarity  FLOAT DEFAULT 0.90
 )
-returns table (
-  id         uuid,
-  question   text,
-  answer     text,
-  citations  jsonb,
-  similarity double precision
+RETURNS TABLE (
+  id         UUID,
+  question   TEXT,
+  answer     TEXT,
+  citations  JSONB,
+  similarity FLOAT
 )
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  with eligible as (
-    select sc.id, sc.question, sc.answer, sc.citations, sc.embedding
-    from semantic_cache sc
-    where sc.domain_id = p_domain_id
-      and (sc.expires_at is null or sc.expires_at > now())
-      and (sc.access_level = 'public' or p_user_role = 'it_admin')
-      and sc.embedding is not null
-  )
-  select
-    e.id,
-    e.question,
-    e.answer,
-    e.citations,
-    (1 - (e.embedding <=> p_query_embedding))::double precision as similarity
-  from eligible e
-  where (1 - (e.embedding <=> p_query_embedding)) >= p_min_similarity
-  order by e.embedding <=> p_query_embedding
-  limit 1;
+LANGUAGE sql STABLE AS $$
+  SELECT
+    sc.id,
+    sc.question,
+    sc.answer,
+    sc.citations,
+    (1 - (sc.embedding <=> p_query_embedding))::FLOAT AS similarity
+  FROM semantic_cache sc
+  WHERE sc.domain_id = p_domain_id
+    AND sc.embedding IS NOT NULL
+    AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
+    AND (sc.access_level = 'public' OR p_user_role = 'it_admin')
+    AND (1 - (sc.embedding <=> p_query_embedding)) >= p_min_similarity
+  ORDER BY sc.embedding <=> p_query_embedding ASC
+  LIMIT 1;
 $$;
 
--- Backend uses service_role (bypasses RLS); grant execute to API roles as well.
-grant execute on function match_document_chunks_hybrid(
-  text, text, vector, user_role, integer, integer, double precision, double precision
-) to anon, authenticated, service_role;
+-- 14. Row-Level Security (RLS)
+ALTER TABLE domains          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profiles         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rules            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE semantic_cache   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE documents        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_chunks  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sla_policies     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tickets          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE conversations    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE messages         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_feedback    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_traces     ENABLE ROW LEVEL SECURITY;
 
-grant execute on function match_semantic_cache(text, vector, user_role, double precision)
-  to anon, authenticated, service_role;
+-- Public-read config tables for authenticated users
+DROP POLICY IF EXISTS "domains_read_auth" ON domains;
+CREATE POLICY "domains_read_auth" ON domains FOR SELECT TO authenticated USING (is_active = TRUE);
+CREATE POLICY "rules_read_auth"   ON rules   FOR SELECT TO authenticated USING (is_active = TRUE);
+CREATE POLICY "sla_read_auth"     ON sla_policies FOR SELECT TO authenticated USING (TRUE);
+
+-- Profiles: users read own profile; admins read all
+CREATE POLICY "profiles_read_own"   ON profiles FOR SELECT TO authenticated
+  USING (id = auth.uid() OR current_user_role() = 'it_admin');
+DROP POLICY IF EXISTS "profiles_update_own" ON profiles;
+CREATE POLICY "profiles_update_own" ON profiles FOR UPDATE TO authenticated
+  USING (id = auth.uid()) WITH CHECK (id = auth.uid() AND role = current_user_role());
+
+-- Documents & Chunks: RBAC enforced directly in DB
+DROP POLICY IF EXISTS "docs_read_rbac" ON documents;
+CREATE POLICY "docs_read_rbac" ON documents FOR SELECT TO authenticated
+  USING (is_active = TRUE AND (access_level = 'public' OR current_user_role() = 'it_admin'));
+DROP POLICY IF EXISTS "chunks_read_rbac" ON document_chunks;
+CREATE POLICY "chunks_read_rbac" ON document_chunks FOR SELECT TO authenticated
+  USING (access_level = 'public' OR current_user_role() = 'it_admin');
+DROP POLICY IF EXISTS "cache_read_rbac" ON semantic_cache;
+CREATE POLICY "cache_read_rbac" ON semantic_cache FOR SELECT TO authenticated
+  USING (access_level = 'public' OR current_user_role() = 'it_admin');
+
+-- Tickets: users see/create own; admins see/update all
+DROP POLICY IF EXISTS "tickets_read_own_or_admin" ON tickets;
+CREATE POLICY "tickets_read_own_or_admin" ON tickets FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR current_user_role() = 'it_admin');
+DROP POLICY IF EXISTS "tickets_insert_own" ON tickets;
+CREATE POLICY "tickets_insert_own" ON tickets FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+DROP POLICY IF EXISTS "tickets_update_admin" ON tickets;
+CREATE POLICY "tickets_update_admin" ON tickets FOR UPDATE TO authenticated
+  USING (current_user_role() = 'it_admin');
+
+-- Conversations & Messages: strict owner isolation
+DROP POLICY IF EXISTS "conv_owner_all" ON conversations;
+CREATE POLICY "conv_owner_all" ON conversations FOR ALL TO authenticated
+  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+DROP POLICY IF EXISTS "msg_owner_all" ON messages;
+CREATE POLICY "msg_owner_all" ON messages FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM conversations c WHERE c.id = messages.conversation_id AND c.user_id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM conversations c WHERE c.id = messages.conversation_id AND c.user_id = auth.uid()));
+
+-- Feedback: owner manages own
+DROP POLICY IF EXISTS "feedback_owner_all" ON chat_feedback;
+CREATE POLICY "feedback_owner_all" ON chat_feedback FOR ALL TO authenticated
+  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- Audit traces: admins only (backend writes via service_role)
+DROP POLICY IF EXISTS "audit_read_admin" ON audit_traces;
+CREATE POLICY "audit_read_admin" ON audit_traces FOR SELECT TO authenticated
+  USING (current_user_role() = 'it_admin');
+
+-- 15. Lock SECURITY DEFINER / role-parameter RPCs strictly to backend service_role
+REVOKE ALL ON FUNCTION match_document_chunks_hybrid(
+  TEXT, TEXT, vector, user_role, INT, INT, FLOAT, FLOAT
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION match_document_chunks_hybrid(
+  TEXT, TEXT, vector, user_role, INT, INT, FLOAT, FLOAT
+) TO service_role;
+
+REVOKE ALL ON FUNCTION match_semantic_cache(
+  TEXT, vector, user_role, FLOAT
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION match_semantic_cache(
+  TEXT, vector, user_role, FLOAT
+) TO service_role;

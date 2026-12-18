@@ -95,7 +95,9 @@ def _write_audit_trace(
         "conversation_id": str(conversation_id) if conversation_id else None,
         "user_id": None,
         "domain_id": domain_id,
-        "user_role_snapshot": None,
+        # v0.1 has no JWT auth yet; the canonical column is NOT NULL.
+        # Default to the least-privilege role until auth lands in v0.3.
+        "user_role_snapshot": "employee",
         "tier_fired": tier_used,
         "matched_rule_key": matched_rule_key,
         "retrieved_chunk_ids": [],

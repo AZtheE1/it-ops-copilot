@@ -66,7 +66,7 @@ Persist `messages` + `audit_traces` ──► Return typed JSON / SSE stream
 | **Validation / Config** | Pydantic v2 + `pydantic-settings` | Strict typed I/O and fail-fast env loading |
 | **HTTP Client** | `httpx` | Async calls to Groq / Gemini REST APIs |
 | **Database / Vector / Search** | Supabase (PostgreSQL + `pgvector` + `tsvector`) | Single DB for vectors, FTS, Auth, RLS, tickets, audit logs |
-| **Embedding Model** | `text-embedding-004` (Gemini API) | **Locked to 768 dimensions** (`vector(768)`) |
+| **Embedding Model** | `gemini-embedding-001` (Gemini API) | **Pinned to 768 dimensions** via `outputDimensionality: 768` (`vector(768)`) |
 | **Chat LLM** | Groq API (`llama-3.3-70b-versatile`) | OpenAI-compatible endpoint; controlled via `.env` (`GROQ_MODEL`); wired in v0.2 |
 | **Frontend** | Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS | Package manager: `pnpm`; deploy: Vercel |
 | **UI Reference** | `stitch_northstar_it_ops_copilot/` (Google Stitch 3-column layout export) | Light mode slate/indigo, Inter + JetBrains Mono |

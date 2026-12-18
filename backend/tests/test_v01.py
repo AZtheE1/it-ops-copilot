@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -222,24 +223,28 @@ def test_router_invalid_regex_pattern_is_skipped() -> None:
 @pytest.mark.asyncio
 async def test_gemini_embedding_returns_768_dim_vector() -> None:
     seen: dict[str, str | None] = {}
+    sent_payload: dict[str, Any] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["api_key"] = request.headers.get("x-goog-api-key")
+        sent_payload.update(json.loads(request.content))
         return httpx.Response(200, json={"embedding": {"values": [0.01] * 768}})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = GeminiEmbeddingProvider(
             api_key="test-key",
-            model="text-embedding-004",
+            model="gemini-embedding-001",
             client=client,
         )
         vector = await provider.embed("ERR_VPN_403 remediation")
 
     assert len(vector) == 768
     assert seen["url"] is not None
-    assert seen["url"].endswith("models/text-embedding-004:embedContent")
+    assert seen["url"].endswith("models/gemini-embedding-001:embedContent")
     assert seen["api_key"] == "test-key"
+    assert sent_payload["outputDimensionality"] == 768
+    assert sent_payload["model"] == "models/gemini-embedding-001"
 
 
 @pytest.mark.asyncio
@@ -250,7 +255,7 @@ async def test_gemini_embedding_rejects_wrong_dimensions() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = GeminiEmbeddingProvider(
             api_key="test-key",
-            model="text-embedding-004",
+            model="gemini-embedding-001",
             client=client,
         )
         with pytest.raises(ValueError, match="768"):
@@ -259,7 +264,7 @@ async def test_gemini_embedding_rejects_wrong_dimensions() -> None:
 
 @pytest.mark.asyncio
 async def test_gemini_embedding_missing_key_fails_at_call_time() -> None:
-    provider = GeminiEmbeddingProvider(api_key="", model="text-embedding-004")
+    provider = GeminiEmbeddingProvider(api_key="", model="gemini-embedding-001")
     with pytest.raises(AppError) as exc_info:
         await provider.embed("no key configured")
     assert exc_info.value.code == "EMBEDDING_PROVIDER_ERROR"
@@ -370,6 +375,7 @@ def test_chat_tier1_hit_returns_rule_reply_and_writes_audit(
     audit = fake.audit_rows[0]
     assert audit["request_id"] == "req_test_tier1"
     assert audit["domain_id"] == "enterprise_it"
+    assert audit["user_role_snapshot"] == "employee"
     assert audit["tier_fired"] == "tier1_rule"
     assert audit["matched_rule_key"] == "clicked_phishing"
     assert audit["pii_redacted"] is True

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     gemini_api_key: str = ""
-    gemini_embed_model: str = "text-embedding-004"
+    gemini_embed_model: str = "gemini-embedding-001"
     default_domain_id: str = "enterprise_it"
     cors_origins: str = "http://localhost:3000"
 
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
                 "Gemini is not configured. Set GEMINI_API_KEY in backend/.env.",
                 status_code=503,
             )
-        model = self.gemini_embed_model.strip() or "text-embedding-004"
+        model = self.gemini_embed_model.strip() or "gemini-embedding-001"
         return api_key, model
 
     def require_groq(self) -> tuple[str, str]:
