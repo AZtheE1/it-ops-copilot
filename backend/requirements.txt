@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic>=2
+pydantic-settings
+supabase
+httpx
+structlog
+pytest
+pytest-asyncio
+ruff

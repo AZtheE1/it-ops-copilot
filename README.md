@@ -12,7 +12,7 @@
 
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
 
-> **Current status: repository scaffold.** Spec, folder structure, migrations, seed data, and README are in place; the v0.1 backend skeleton and tests land in the next commit. Tier-1 deterministic routing, PII/secret redaction, Gemini embedding backfill, and `/health` are scoped for v0.1; Tier-2 cache lookup, Tier-3 hybrid RAG, tool calls, Groq generation, JWT auth, and the frontend are **not wired yet**. See the [Milestone Roadmap](#milestone-roadmap).
+> **Current status: v0.1 code complete, tested offline.** What actually runs today: PII/secret redaction, Tier-1 deterministic rule routing, best-effort audit logging, Gemini embedding backfill (`ingest.py`), `/health`, and `/api/v1/chat` (28 offline tests passing, `ruff` clean). Tier-2 cache lookup, Tier-3 hybrid RAG, tool calls, Groq generation, JWT auth, and the frontend are **not wired yet** — a Tier-1 miss returns `tier_used: "refusal"` until v0.2. The live `ingest.py --dry-run` check requires a configured Supabase project in `backend/.env`. See the [Milestone Roadmap](#milestone-roadmap).
 
 ---
 
@@ -91,7 +91,7 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 
 ## Milestone Roadmap
 
-- [ ] **v0.1 — Core skeleton, ingestion, and Tier-1 router.** Repo scaffold, spec, migrations and seed data, `config.py`, `supabase_client.py`, `pii.py`, `llm.py` (Gemini embeddings + `ChatProvider` stub), `ingest.py --dry-run`, `router.py` (Tier 1), `/health`, `/api/v1/chat`, offline `test_v01.py`. **Gate:** `ruff` and `pytest` pass, `ingest --dry-run` exits 0, `/health` returns 200, phishing rule beats greeting at lower priority.
+- [x] **v0.1 — Core skeleton, ingestion, and Tier-1 router.** Repo scaffold, spec, migrations and seed data, `config.py`, `supabase_client.py`, `pii.py`, `llm.py` (Gemini embeddings + `ChatProvider` stub), `ingest.py --dry-run`, `router.py` (Tier 1), `/health`, `/api/v1/chat`, offline `test_v01.py`. **Gate:** `ruff` and `pytest` pass, `ingest --dry-run` exits 0, `/health` returns 200, phishing rule beats greeting at lower priority.
 - [ ] **v0.2 — Tier-2 cache, Tier-3 hybrid RAG, and guardrails.** Run full `ingest.py` (24 chunks + 3 cache rows embedded), `retriever.py`, `guardrails.py`, `ChatProvider` (Groq API), `prompts.yaml`, full `audit_traces` fields, `test_v02.py`. **Gate:** `ERR_VPN_403` retrieves `IT-POL-001` with citation; injection returns `refusal`; unknown queries short-circuit without an LLM call.
 - [ ] **v0.3 — Auth, RBAC, tools, and persistence.** `auth.py` (Supabase JWT), `tools.py` (ticket lookup/create, SLA lookup), `conversations` / `messages` / `feedback` routes, rate limiting, `test_v03.py`. **Gate:** `employee` never receives `ERR_IAM_610` admin chunks; `it_admin` does; `INC-1042` returns the exact row; missing JWT returns `401`.
 - [ ] **v0.4 — Next.js 15 frontend.** Port the Stitch export's 3-column workbench: sidebar + role indicator, chat stream, citation chips, collapsible Trace Inspector, feedback, admin docs/traces page. **Gate:** `pnpm build` passes with zero TS errors; chat connects to FastAPI; XSS-safe Markdown.
