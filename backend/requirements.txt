@@ -5,6 +5,7 @@ pydantic-settings
 supabase
 httpx
 structlog
+pyyaml
 pytest
 pytest-asyncio
 ruff

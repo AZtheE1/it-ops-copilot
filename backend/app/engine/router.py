@@ -1,17 +1,41 @@
-"""Tier-1 deterministic rule router.
+"""Deterministic Tier-1 rule matching and the three-tier chat orchestrator.
 
-Rules are filtered to active ones and evaluated by priority ASC (lower number
-wins). Supported match types: `exact`, `keyword`, and `regex`.
+Order: injection guardrail -> Tier-1 rules -> Gemini embedding -> Tier-2
+semantic cache -> Tier-3 hybrid RAG -> retrieval gate -> Groq grounded answer.
 """
 
 from __future__ import annotations
 
+import json
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
-from app.engine.schemas import RouterResult
+import structlog
+
+from app.core.errors import AppError
+from app.engine.guardrails import (
+    build_grounded_messages,
+    check_prompt_injection,
+    format_rag_context,
+    has_error_code_evidence,
+    load_domain_prompts,
+    passes_retrieval_gate,
+)
+from app.engine.llm import (
+    ChatProvider,
+    EmbeddingProvider,
+    GeminiEmbeddingProvider,
+    GroqChatProvider,
+)
+from app.engine.retriever import lookup_semantic_cache, retrieve_hybrid_chunks
+from app.engine.schemas import RouterResult, TierUsed
+
+logger = structlog.get_logger("it_ops_copilot.router")
 
 _DEFAULT_PRIORITY = 100
+_DEFAULT_USER_ROLE = "employee"
+_MAX_RETRIEVED_CHUNKS = 5
 
 
 def _normalize(text: str) -> str:
@@ -68,3 +92,200 @@ def match_tier1_rule(text: str, rules: list[dict[str, Any]]) -> RouterResult | N
             priority=priority if isinstance(priority, int) else None,
         )
     return None
+
+
+def fetch_active_rules(client: Any, domain_id: str) -> list[dict[str, Any]]:
+    """Fetch active Tier-1 rules for `domain_id`, ordered by priority ASC."""
+    try:
+        response = (
+            client.table("rules")
+            .select(
+                "rule_key, category, match_type, patterns, reply_text, "
+                "action_hint, priority, is_active"
+            )
+            .eq("domain_id", domain_id)
+            .eq("is_active", True)
+            .order("priority", desc=False)
+            .execute()
+        )
+    except AppError:
+        raise
+    except Exception as exc:
+        logger.error(
+            "rules_fetch_failed",
+            domain_id=domain_id,
+            error_type=type(exc).__name__,
+        )
+        raise AppError(
+            "DATABASE_UNAVAILABLE",
+            "Unable to load routing rules right now. Please retry shortly.",
+            status_code=503,
+        ) from exc
+
+    rows = getattr(response, "data", None) or []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def _default_embedding_provider() -> EmbeddingProvider:
+    return GeminiEmbeddingProvider(task_type="RETRIEVAL_QUERY")
+
+
+def _default_chat_provider() -> ChatProvider:
+    return GroqChatProvider()
+
+
+def _as_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalize_cache_citations(raw: Any) -> list[dict[str, Any]]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    if not isinstance(raw, list):
+        return []
+    return [item for item in raw if isinstance(item, dict)]
+
+
+def _chunk_citation(chunk: dict[str, Any]) -> dict[str, Any]:
+    vec_sim = _as_float(chunk.get("vec_sim"))
+    fts_rank = _as_float(chunk.get("fts_rank"))
+    return {
+        "chunk_id": str(chunk.get("chunk_id") or ""),
+        "doc_code": str(chunk.get("doc_code") or ""),
+        "doc_title": str(chunk.get("doc_title") or ""),
+        "section": str(chunk.get("section") or ""),
+        "access_level": str(chunk.get("access_level") or "public"),
+        "rrf_score": _as_float(chunk.get("rrf_score")) or 0.0,
+        "vec_sim": vec_sim,
+        "fts_rank": fts_rank,
+    }
+
+
+def _chunk_ids(chunks: list[dict[str, Any]]) -> list[str]:
+    return [str(chunk["chunk_id"]) for chunk in chunks if chunk.get("chunk_id")]
+
+
+def _top_score(chunks: list[dict[str, Any]]) -> float | None:
+    scores = [
+        vec_sim
+        for chunk in chunks
+        if (vec_sim := _as_float(chunk.get("vec_sim"))) is not None
+    ]
+    return round(max(scores), 4) if scores else None
+
+
+@dataclass(slots=True)
+class RoutedChat:
+    """Outcome of routing one redacted chat message through the tiers."""
+
+    reply: str
+    tier_used: TierUsed
+    matched_rule_key: str | None = None
+    citations: list[dict[str, Any]] = field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    pii_redacted: bool = False
+    injection_flagged: bool = False
+    retrieved_chunk_ids: list[str] = field(default_factory=list)
+    top_score: float | None = None
+    cache_hit_id: str | None = None
+
+
+async def route_chat(
+    *,
+    client: Any,
+    domain_id: str,
+    redacted_message: str,
+    pii_redacted: bool = False,
+    user_role: str = _DEFAULT_USER_ROLE,
+    embedding_provider: EmbeddingProvider | None = None,
+    chat_provider: ChatProvider | None = None,
+) -> RoutedChat:
+    """Route one redacted message through guardrails, Tier-1, Tier-2, and Tier-3."""
+    prompts = load_domain_prompts(domain_id)
+
+    if check_prompt_injection(redacted_message):
+        return RoutedChat(
+            reply=prompts.injection_refusal,
+            tier_used="refusal",
+            pii_redacted=pii_redacted,
+            injection_flagged=True,
+        )
+
+    rules = fetch_active_rules(client, domain_id)
+    match = match_tier1_rule(redacted_message, rules)
+    if match is not None:
+        return RoutedChat(
+            reply=match.reply,
+            tier_used="tier1_rule",
+            matched_rule_key=match.matched_rule_key,
+            pii_redacted=pii_redacted,
+        )
+
+    embedder = embedding_provider or _default_embedding_provider()
+    query_embedding = await embedder.embed(redacted_message)
+
+    cache_hit = lookup_semantic_cache(client, domain_id, query_embedding, user_role)
+    if cache_hit is not None:
+        answer = cache_hit.get("answer")
+        if isinstance(answer, str) and answer.strip():
+            similarity = _as_float(cache_hit.get("similarity"))
+            cache_id = cache_hit.get("id")
+            return RoutedChat(
+                reply=answer,
+                tier_used="tier2_cache",
+                citations=_normalize_cache_citations(cache_hit.get("citations")),
+                pii_redacted=pii_redacted,
+                top_score=round(similarity, 4) if similarity is not None else None,
+                cache_hit_id=str(cache_id) if cache_id else None,
+            )
+
+    chunks = retrieve_hybrid_chunks(
+        client,
+        domain_id,
+        redacted_message,
+        query_embedding,
+        user_role,
+        match_count=_MAX_RETRIEVED_CHUNKS,
+    )
+    chunk_ids = _chunk_ids(chunks)
+    top_score = _top_score(chunks)
+
+    if not passes_retrieval_gate(chunks) or not has_error_code_evidence(
+        redacted_message, chunks
+    ):
+        return RoutedChat(
+            reply=prompts.refusal_message,
+            tier_used="refusal",
+            pii_redacted=pii_redacted,
+            retrieved_chunk_ids=chunk_ids,
+            top_score=top_score,
+        )
+
+    context = format_rag_context(chunks)
+    messages = build_grounded_messages(prompts.system_prompt, context, redacted_message)
+    generator = chat_provider or _default_chat_provider()
+    reply, prompt_tokens, completion_tokens, estimated_cost_usd = await generator.generate(
+        messages
+    )
+
+    return RoutedChat(
+        reply=reply,
+        tier_used="tier3_rag_llm",
+        citations=[_chunk_citation(chunk) for chunk in chunks],
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        estimated_cost_usd=estimated_cost_usd,
+        pii_redacted=pii_redacted,
+        retrieved_chunk_ids=chunk_ids,
+        top_score=top_score,
+    )

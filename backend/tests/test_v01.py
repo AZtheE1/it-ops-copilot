@@ -18,10 +18,12 @@ if str(BACKEND_DIR) not in sys.path:
 from app.core import supabase_client
 from app.core.errors import AppError
 from app.core.pii import redact_pii
+from app.engine import router as router_module
+from app.engine.guardrails import load_domain_prompts
 from app.engine.llm import GeminiEmbeddingProvider
 from app.engine.router import match_tier1_rule
 from app.engine.schemas import ChatResponse
-from app.main import NO_TIER1_MATCH_REPLY, app
+from app.main import app
 
 # ---------------------------------------------------------------------------
 # PII redaction
@@ -314,6 +316,14 @@ class _FakeQuery:
         return _FakeResult([])
 
 
+class _FakeRpcCall:
+    def __init__(self, data: list[dict[str, Any]] | None = None) -> None:
+        self._data = data or []
+
+    def execute(self) -> _FakeResult:
+        return _FakeResult(self._data)
+
+
 class FakeSupabase:
     def __init__(
         self,
@@ -327,6 +337,9 @@ class FakeSupabase:
 
     def table(self, name: str) -> _FakeQuery:
         return _FakeQuery(self, name)
+
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> _FakeRpcCall:
+        return _FakeRpcCall([])
 
 
 def _use_fake_supabase(monkeypatch: pytest.MonkeyPatch, fake: FakeSupabase) -> None:
@@ -389,6 +402,16 @@ def test_chat_miss_returns_refusal_and_writes_audit(
     fake = FakeSupabase(rules=RULES)
     _use_fake_supabase(monkeypatch, fake)
 
+    class _FakeEmbeddings:
+        async def embed(self, text: str) -> list[float]:
+            return [0.0] * 768
+
+    monkeypatch.setattr(
+        router_module,
+        "_default_embedding_provider",
+        lambda: _FakeEmbeddings(),
+    )
+
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/chat",
@@ -399,7 +422,7 @@ def test_chat_miss_returns_refusal_and_writes_audit(
     body = response.json()
     assert body["tier_used"] == "refusal"
     assert body["matched_rule_key"] is None
-    assert body["reply"] == NO_TIER1_MATCH_REPLY
+    assert body["reply"] == load_domain_prompts("enterprise_it").refusal_message
     assert body["telemetry"]["pii_redacted"] is False
     assert fake.audit_rows[0]["tier_fired"] == "refusal"
     assert fake.audit_rows[0]["matched_rule_key"] is None

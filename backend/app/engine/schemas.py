@@ -61,6 +61,13 @@ class Citation(BaseModel):
     fts_rank: float | None = None
 
 
+class CacheCitation(BaseModel):
+    """Citation reference stored with a Tier-2 semantic cache answer."""
+
+    doc_code: str
+    section: str | None = None
+
+
 class RouterResult(BaseModel):
     """Outcome of a deterministic Tier-1 rule match."""
 
@@ -80,6 +87,6 @@ class ChatResponse(BaseModel):
     reply: str
     tier_used: TierUsed
     matched_rule_key: str | None = None
-    citations: list[Citation] = Field(default_factory=list)
+    citations: list[Citation | CacheCitation] = Field(default_factory=list)
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
     telemetry: Telemetry

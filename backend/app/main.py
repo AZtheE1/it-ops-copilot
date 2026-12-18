@@ -1,4 +1,4 @@
-"""FastAPI application for Northstar Labs IT Ops Copilot (v0.1)."""
+"""FastAPI application for Northstar Labs IT Ops Copilot."""
 
 from __future__ import annotations
 
@@ -19,12 +19,9 @@ from app.core import supabase_client
 from app.core.config import get_settings
 from app.core.errors import AppError, register_exception_handlers
 from app.core.pii import redact_pii
-from app.engine.router import match_tier1_rule
+from app.engine.router import route_chat
 from app.engine.schemas import ChatRequest, ChatResponse, Telemetry, TierUsed
 
-NO_TIER1_MATCH_REPLY = (
-    "No Tier-1 rule matched. Tier-2/3 RAG will be enabled in v0.2."
-)
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 structlog.configure(
@@ -45,37 +42,33 @@ def _resolve_request_id(incoming: str | None) -> str:
     return f"req_{uuid.uuid4().hex}"
 
 
-def _fetch_active_rules(domain_id: str) -> tuple[list[dict[str, Any]], Any]:
-    """Fetch active Tier-1 rules ordered by priority ASC."""
+def _increment_cache_hit_count(client: Any, cache_id: str) -> None:
+    """Best-effort Tier-2 hit counter increment; never fails the chat request."""
     try:
-        client = supabase_client.get_supabase_client()
-        response = (
-            client.table("rules")
-            .select(
-                "rule_key, category, match_type, patterns, reply_text, "
-                "action_hint, priority, is_active"
-            )
-            .eq("domain_id", domain_id)
-            .eq("is_active", True)
-            .order("priority", desc=False)
+        current = (
+            client.table("semantic_cache")
+            .select("hit_count")
+            .eq("id", cache_id)
             .execute()
         )
-    except AppError:
-        raise
-    except Exception as exc:
-        logger.error(
-            "rules_fetch_failed",
-            domain_id=domain_id,
+        rows = getattr(current, "data", None) or []
+        current_count = 0
+        if rows and isinstance(rows[0], dict):
+            value = rows[0].get("hit_count")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                current_count = int(value)
+        (
+            client.table("semantic_cache")
+            .update({"hit_count": current_count + 1})
+            .eq("id", cache_id)
+            .execute()
+        )
+    except Exception as exc:  # noqa: BLE001 - hit count updates are best-effort
+        logger.warning(
+            "semantic_cache_hit_count_update_failed",
+            cache_id=cache_id,
             error_type=type(exc).__name__,
         )
-        raise AppError(
-            "DATABASE_UNAVAILABLE",
-            "Unable to load routing rules right now. Please retry shortly.",
-            status_code=503,
-        ) from exc
-
-    rows = response.data or []
-    return [row for row in rows if isinstance(row, dict)], client
 
 
 def _write_audit_trace(
@@ -86,7 +79,10 @@ def _write_audit_trace(
     domain_id: str,
     tier_used: TierUsed,
     matched_rule_key: str | None,
+    retrieved_chunk_ids: list[str],
+    top_score: float | None,
     pii_redacted: bool,
+    injection_flagged: bool,
     latency_ms: int,
 ) -> None:
     """Best-effort audit insert; never fails the chat request."""
@@ -95,15 +91,14 @@ def _write_audit_trace(
         "conversation_id": str(conversation_id) if conversation_id else None,
         "user_id": None,
         "domain_id": domain_id,
-        # v0.1 has no JWT auth yet; the canonical column is NOT NULL.
-        # Default to the least-privilege role until auth lands in v0.3.
+        # No JWT auth until v0.3; default to the least-privilege role.
         "user_role_snapshot": "employee",
         "tier_fired": tier_used,
         "matched_rule_key": matched_rule_key,
-        "retrieved_chunk_ids": [],
-        "top_score": None,
+        "retrieved_chunk_ids": retrieved_chunk_ids,
+        "top_score": top_score,
         "pii_redacted": pii_redacted,
-        "injection_flagged": False,
+        "injection_flagged": injection_flagged,
         "latency_ms": latency_ms,
     }
     try:
@@ -121,7 +116,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(
         title="Northstar Labs IT Ops Copilot",
-        description="Hybrid AI support engine — v0.1 backend skeleton.",
+        description="Hybrid AI support engine with three-tier routing, RBAC RAG, and guardrails.",
         version=__version__,
     )
 
@@ -163,17 +158,32 @@ def create_app() -> FastAPI:
             request_id = f"req_{uuid.uuid4().hex}"
 
         redacted_message, pii_redacted = redact_pii(payload.message)
-        rules, client = _fetch_active_rules(payload.domain_id)
-        match = match_tier1_rule(redacted_message, rules)
+        try:
+            client = supabase_client.get_supabase_client()
+        except AppError:
+            raise
+        except Exception as exc:
+            logger.error(
+                "supabase_client_failed",
+                request_id=request_id,
+                error_type=type(exc).__name__,
+            )
+            raise AppError(
+                "DATABASE_UNAVAILABLE",
+                "Unable to reach the database right now. Please retry shortly.",
+                status_code=503,
+            ) from exc
 
-        if match is not None:
-            reply = match.reply
-            tier_used: TierUsed = "tier1_rule"
-            matched_rule_key: str | None = match.matched_rule_key
-        else:
-            reply = NO_TIER1_MATCH_REPLY
-            tier_used = "refusal"
-            matched_rule_key = None
+        routed = await route_chat(
+            client=client,
+            domain_id=payload.domain_id,
+            redacted_message=redacted_message,
+            pii_redacted=pii_redacted,
+            user_role="employee",
+        )
+
+        if routed.cache_hit_id:
+            _increment_cache_hit_count(client, routed.cache_hit_id)
 
         latency_ms = max(0, round((time.perf_counter() - started) * 1000))
         _write_audit_trace(
@@ -181,9 +191,12 @@ def create_app() -> FastAPI:
             request_id=request_id,
             conversation_id=payload.conversation_id,
             domain_id=payload.domain_id,
-            tier_used=tier_used,
-            matched_rule_key=matched_rule_key,
-            pii_redacted=pii_redacted,
+            tier_used=routed.tier_used,
+            matched_rule_key=routed.matched_rule_key,
+            retrieved_chunk_ids=routed.retrieved_chunk_ids,
+            top_score=routed.top_score,
+            pii_redacted=routed.pii_redacted,
+            injection_flagged=routed.injection_flagged,
             latency_ms=latency_ms,
         )
 
@@ -191,18 +204,18 @@ def create_app() -> FastAPI:
             request_id=request_id,
             conversation_id=payload.conversation_id,
             message_id=None,
-            reply=reply,
-            tier_used=tier_used,
-            matched_rule_key=matched_rule_key,
-            citations=[],
+            reply=routed.reply,
+            tier_used=routed.tier_used,
+            matched_rule_key=routed.matched_rule_key,
+            citations=routed.citations,
             tool_calls=[],
             telemetry=Telemetry(
                 latency_ms=latency_ms,
-                prompt_tokens=0,
-                completion_tokens=0,
-                estimated_cost_usd=0.0,
-                pii_redacted=pii_redacted,
-                injection_flagged=False,
+                prompt_tokens=routed.prompt_tokens,
+                completion_tokens=routed.completion_tokens,
+                estimated_cost_usd=routed.estimated_cost_usd,
+                pii_redacted=routed.pii_redacted,
+                injection_flagged=routed.injection_flagged,
             ),
         )
 

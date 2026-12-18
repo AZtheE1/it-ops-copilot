@@ -2,7 +2,7 @@
 
 Provider and database keys are optional at import time so the offline unit test
 suite can run without a `.env` file. They are validated at call time by
-`require_supabase()` / `require_gemini()` (and `require_groq()` from v0.2).
+`require_supabase()` / `require_gemini()` / `require_groq()`.
 """
 
 from __future__ import annotations
@@ -67,11 +67,11 @@ class Settings(BaseSettings):
         return api_key, model
 
     def require_groq(self) -> tuple[str, str]:
-        """Return (api_key, chat_model) or raise a typed 503 error (used from v0.2)."""
+        """Return (api_key, chat_model) or raise a typed 503 error."""
         api_key = self.groq_api_key.strip()
         if not api_key:
             raise AppError(
-                "LLM_PROVIDER_ERROR",
+                "LLM_UNAVAILABLE",
                 "Groq is not configured. Set GROQ_API_KEY in backend/.env.",
                 status_code=503,
             )
