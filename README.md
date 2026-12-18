@@ -12,7 +12,7 @@
 
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
 
-> **Current status: v0.4 complete.** What actually runs today: PII/secret redaction, Supabase JWT verification with server-side `profiles.role` resolution, per-user/IP chat rate limiting (`20/minute`), Tier-1 deterministic rule routing, Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, deterministic Pydantic-validated ticket/SLA tools, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, conversation/message/feedback persistence, best-effort `audit_traces` logging, `/health`, `/api/v1/chat`, and the protected `/api/v1/*` RBAC routes (103 offline tests passing, `ruff` clean). The Next.js 15 frontend under `frontend/` ports the Stitch slate/indigo 3-column workbench with Supabase Auth, role-scoped navigation, chat with citation chips and feedback, the collapsible Trace Inspector, and `/docs`, `/rules`, `/tickets`, and `/admin/traces` (`pnpm lint` and `pnpm build` pass). Evaluation harness, CI, and showcase polish land in v0.5 - see the [Milestone Roadmap](#milestone-roadmap).
+> **Current status: v0.5 complete (offline gates green; live eval benchmark pending awake Supabase run).** What actually runs today: PII/secret redaction, Supabase JWT verification with server-side `profiles.role` resolution, per-user/IP chat rate limiting (`20/minute`), Tier-1 deterministic rule routing, Gemini `gemini-embedding-001` query embeddings (768-dim), Tier-2 semantic cache lookup with best-effort hit counting, deterministic Pydantic-validated ticket/SLA tools, Tier-3 hybrid RAG with role-aware SQL retrieval, retrieval gating, prompt-injection guardrails, Groq grounded chat generation with inline citations, conversation/message/feedback persistence, best-effort `audit_traces` logging, `/health`, `/api/v1/chat`, and the protected `/api/v1/*` RBAC routes (103 offline tests passing, `ruff` clean, 45-case golden eval offline gate passing). The Next.js 15 frontend under `frontend/` ports the Stitch slate/indigo 3-column workbench with Supabase Auth, role-scoped navigation, chat with citation chips and feedback, the collapsible Trace Inspector, and `/docs`, `/rules`, `/tickets`, and `/admin/traces` (`pnpm lint` and `pnpm build` pass). GitHub Actions CI (`.github/workflows/ci.yml`) runs backend, frontend, and secret-scan checks on every push.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TD
 - **Deterministic-first cost and latency.** Tier-1 rules answer at $0.00 with no network call; Tier-2 returns cached answers above cosine 0.90; Tier-3 refuses below the relevance threshold instead of asking the LLM to guess.
 - **PII and secret redaction before routing.** `redact_pii()` masks AWS key IDs, Groq / Gemini / OpenAI-style keys, bearer tokens, `password=...`, and email addresses before routing, logging, or any provider call.
 - **Auditability and offline testing.** Every `/api/v1/chat` request writes an `audit_traces` row (best-effort, so an audit outage never drops a reply), errors use one typed JSON envelope, and unit tests run offline with fakes and mocks — no Supabase or API keys required.
-- **Evaluation as a first-class deliverable.** A 47-case golden set and an LLM-only vs. Naive Vector vs. Hybrid RRF + Router benchmark land in v0.5 (see the [benchmark table](#evaluation-benchmark)).
+- **Evaluation as a first-class deliverable.** A 45-case golden set (`backend/evals/golden_set.jsonl`) and evaluation harness (`backend/evals/run_eval.py`) validate deterministic routing offline and measure live accuracy, exact error-code hit rate, RBAC leak rate, refusal accuracy, p50 latency, and cost/1k queries (see the [benchmark table](#evaluation-benchmark)).
 
 ---
 
@@ -85,7 +85,7 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 - [x] **Auth and role integrity (v0.3).** `get_current_user()` verifies the Supabase JWT via `auth.get_user()` and looks up `profiles.role` server-side from the verified `sub`, defaulting to `employee` when absent; roles are never read from request bodies or user metadata.
 - [x] **Rate limits (v0.3).** `/api/v1/chat` is limited to 20 req/min per user/IP with a uniform `429 RATE_LIMIT_EXCEEDED` response and `Retry-After`.
 - [x] **XSS-safe rendering (v0.4).** No raw `dangerouslySetInnerHTML` in the frontend; assistant Markdown renders through `react-markdown` + `remark-gfm` with no raw HTML.
-- [ ] **Supabase free-tier keepalive (v0.5).** Scheduled `/health` ping or documented local fallback.
+- [x] **Supabase free-tier keepalive (v0.5).** Documented in the [Deployment Guide](#deployment-guide) (7-day pause mitigation via scheduled `/health` or Supabase keepalive ping, plus offline test/eval fallback).
 
 ---
 
@@ -95,21 +95,21 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 - [x] **v0.2 — Tier-2 cache, Tier-3 hybrid RAG, and guardrails.** Full `ingest.py` backfill (24 chunks + 3 cache rows at 768 dims), `retriever.py`, `guardrails.py`, `GroqChatProvider`, `domains/enterprise_it/prompts.yaml`, full `audit_traces` fields, and offline `test_v02.py`. **Gate:** `ruff` and 72 `pytest` tests pass; live smoke verified Tier-1, Tier-2 cache, Tier-3 `ERR_VPN_403` -> `IT-POL-001` with citation, prompt-injection refusal with `injection_flagged: true`, and weak-retrieval refusal before any Groq call.
 - [x] **v0.3 - Auth, RBAC, tools, and persistence.** `auth.py` (Supabase JWT + server-side role), `tools.py` (lookup/create ticket, SLA lookup), conversation/message/feedback persistence, protected API routes including `/api/v1/documents`, `/api/v1/rules`, `/api/v1/tickets`, `/api/v1/conversations`, and `/api/v1/admin/traces`, `slowapi` chat rate limiting, and offline `test_v03.py`. **Gate:** `ruff` and 103 `pytest` tests pass; unit coverage confirms `employee` never receives `IT-ADM-*` chunks/docs, `it_admin` does, `INC-1042` returns the exact DB row, and missing/invalid JWTs return `401`. Live RBAC JWT smoke awaits creation of demo Supabase Auth users in the project.
 - [x] **v0.4 — Next.js 15 frontend.** Ported the Stitch export's 3-column workbench: sidebar + server-verified role indicator + `/health` pill, chat stream with safe Markdown and inline citation chips, tool-call cards, feedback, collapsible 340px Trace Inspector, `/docs`, `/rules`, `/tickets`, and `/admin/traces` (employee `403 Restricted`). **Gate:** `pnpm lint` and `pnpm build` pass with zero errors; chat connects to FastAPI via `NEXT_PUBLIC_API_BASE_URL`; XSS-safe Markdown with zero `dangerouslySetInnerHTML`.
-- [ ] **v0.5 — Golden eval suite, CI, and showcase polish.** 40–50 labeled `golden_set.jsonl` cases, `run_eval.py` comparing LLM-only vs. Naive Vector vs. Hybrid RRF + Router, `.github/workflows/ci.yml`, demo GIF, and measured benchmark numbers.
+- [x] **v0.5 — Golden eval suite, CI, and showcase polish.** 45 labeled `golden_set.jsonl` cases, `run_eval.py` (`--mode offline` and `--mode live`), `.github/workflows/ci.yml` (backend, frontend, secret-scan), and deployment documentation. **Gate:** `ruff`, 103 `pytest` tests, `run_eval --mode offline` (45/45), `pnpm lint`, and `pnpm build` pass; live benchmark table awaits `--mode live` against an awake Supabase project.
 
 ---
 
 ## Evaluation Benchmark
 
-Run in v0.5 with `python -m evals.run_eval` against `backend/evals/golden_set.jsonl`. Planned set composition (47 cases): 12 Tier-1 rule queries (including the urgent phishing override), 10 exact error-code queries, 10 policy / multi-detail RAG queries, 5 deterministic tool calls, 5 RBAC restriction probes, and 5 unanswerable / prompt-injection traps.
+Run with `cd backend && python -m evals.run_eval --mode offline` (deterministic validation) or `--mode live --base-url <url> --employee-jwt <tok> [--admin-jwt <tok>]` against `backend/evals/golden_set.jsonl` (45 cases): 12 Tier-1 rule queries (including the urgent phishing override), 10 exact error-code queries, 8 policy / multi-detail RAG queries, 5 deterministic tool calls, 5 RBAC restriction probes, and 5 unanswerable / prompt-injection traps.
 
 | System Variant | Overall Accuracy | Exact Error-Code Hit | RBAC Leak Rate | Refusal Accuracy | p50 Latency | Est. Cost / 1k Queries |
 |---|---|---|---|---|---|---|
-| LLM-Only (No RAG) | TBD | TBD | N/A | TBD | TBD | TBD |
-| Naive Vector RAG | TBD | TBD | TBD | TBD | TBD | TBD |
-| **Hybrid RRF + Router (Ours)** | TBD | TBD | TBD | TBD | TBD | TBD |
+| LLM-Only (No RAG) | Pending live run | Pending live run | N/A | Pending live run | Pending live run | Pending live run |
+| Naive Vector RAG | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
+| **Hybrid RRF + Router (Ours)** | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
 
-> All cells are **TBD** until the evaluation harness runs against a real deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking; it will be reported as measured in v0.5.
+> All live benchmark cells remain **Pending live run** until `python -m evals.run_eval --mode live` is executed against an awake Supabase deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking.
 
 ---
 
@@ -204,6 +204,43 @@ Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, ina
 
 ---
 
+## Deployment Guide
+
+### Backend (`backend/` on Render, Railway, or Fly.io)
+
+1. Set the service root directory to `backend` (or run from repo root with `PYTHONPATH=backend`).
+2. Build command: `pip install -r requirements.txt`
+3. Start command: `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}`
+4. Configure environment variables:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `GROQ_API_KEY`
+   - `GROQ_MODEL` (default `openai/gpt-oss-120b`)
+   - `GEMINI_API_KEY`
+   - `GEMINI_EMBED_MODEL` (default `gemini-embedding-001`)
+   - `DEFAULT_DOMAIN_ID` (`enterprise_it`)
+   - `CORS_ORIGINS` (comma-separated frontend origin, e.g. `https://your-app.vercel.app`)
+5. Verify health after deploy: `GET /health` returns `{"status":"ok","version":"0.1.0"}`.
+
+### Frontend (`frontend/` on Vercel)
+
+1. Import the repository in Vercel and set **Root Directory** to `frontend`.
+2. Framework preset: **Next.js** (uses `frontend/pnpm-lock.yaml`).
+3. Configure environment variables:
+   - `NEXT_PUBLIC_API_BASE_URL` (deployed backend URL, e.g. `https://your-backend.onrender.com`)
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. Deploy and verify login + `/health` status pill in the sidebar.
+
+### Supabase Free-Tier 7-Day Pause Mitigation
+
+Supabase free-tier projects automatically pause after 7 days of inactivity, which causes `/api/v1/*` database queries and auth verification to fail until the project is unpaused from the Supabase dashboard. To prevent unexpected pauses:
+- Configure a lightweight scheduled ping (e.g., GitHub Actions cron or external uptime monitor) hitting `GET <backend-url>/health` or a Supabase REST endpoint every few days, **or**
+- Unpause the project in the Supabase dashboard before running `python -m evals.run_eval --mode live`.
+- Offline unit tests (`pytest -q backend/tests/`) and offline evals (`python -m evals.run_eval --mode offline`) require no live Supabase connection.
+
+---
+
 ## Repository Layout
 
 ```text
@@ -212,9 +249,9 @@ Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, ina
 ├── README.md
 ├── LICENSE
 ├── ruff.toml                        # line-length 100 + first-party import config
-├── .github/workflows/               # CI workflow lands in v0.5 (.gitkeep for now)
-├── frontend/                        # Next.js 15 app lands in v0.4 (.gitkeep for now)
-├── stitch_northstar_it_ops_copilot/ # Stitch design export, untouched until v0.4
+├── .github/workflows/ci.yml         # Backend, frontend, and secret-scan CI
+├── frontend/                        # Next.js 15 workbench (pnpm-lock.yaml)
+├── stitch_northstar_it_ops_copilot/ # Stitch design export
 └── backend/
     ├── .env.example
     ├── requirements.txt
@@ -225,7 +262,7 @@ Tests are fully offline: PII redaction, Tier-1 exact/keyword/regex matching, ina
     │   ├── core/                    # config, supabase_client, auth, pii, errors
     │   ├── engine/                  # schemas, llm (Gemini + Groq), retriever, guardrails, tools, router
     │   └── domains/enterprise_it/   # prompts.yaml + doc backups
-    ├── evals/                       # Golden set + runner (v0.5)
+    ├── evals/                       # golden_set.jsonl (45 cases) + run_eval.py
     └── tests/                       # Offline unit tests (test_v01.py, test_v02.py, test_v03.py)
 ```
 
