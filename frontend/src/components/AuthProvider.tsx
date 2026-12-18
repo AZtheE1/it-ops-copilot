@@ -54,6 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const supabase = getSupabaseBrowserClient();
     let active = true;
+    const hasOAuthCallback =
+      typeof window !== "undefined" &&
+      (new URLSearchParams(window.location.search).has("code") ||
+        window.location.hash.includes("access_token="));
+
+    let callbackFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    if (hasOAuthCallback) {
+      callbackFallbackTimer = setTimeout(() => {
+        if (active) {
+          setInitializing(false);
+        }
+      }, 5000);
+    }
 
     supabase.auth
       .getSession()
@@ -61,11 +74,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) {
           return;
         }
-        setSession(data.session);
-        setInitializing(false);
+        if (data.session) {
+          if (callbackFallbackTimer) {
+            clearTimeout(callbackFallbackTimer);
+          }
+          setSession(data.session);
+          setInitializing(false);
+          return;
+        }
+        if (!hasOAuthCallback) {
+          setSession(null);
+          setInitializing(false);
+        }
       })
       .catch(() => {
         if (active) {
+          if (callbackFallbackTimer) {
+            clearTimeout(callbackFallbackTimer);
+          }
           setSession(null);
           setInitializing(false);
         }
@@ -75,12 +101,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) {
         return;
       }
+      if (callbackFallbackTimer) {
+        clearTimeout(callbackFallbackTimer);
+      }
       setSession(nextSession);
       setInitializing(false);
     });
 
     return () => {
       active = false;
+      if (callbackFallbackTimer) {
+        clearTimeout(callbackFallbackTimer);
+      }
       subscriptionData.subscription.unsubscribe();
     };
   }, []);

@@ -19,6 +19,38 @@ import { useAuth } from "@/components/AuthProvider";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 
 type AuthMode = "signin" | "signup";
+type OAuthProvider = "github" | "google";
+
+function GitHubIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+    </svg>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INPUT_CLASS =
@@ -49,6 +81,7 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [oauthProvider, setOauthProvider] = useState<OAuthProvider | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -66,8 +99,10 @@ export default function LoginPage() {
     );
   }
 
+  const isBusy = submitting || oauthProvider !== null;
+
   const switchMode = (next: AuthMode) => {
-    if (submitting || next === mode) {
+    if (isBusy || next === mode) {
       return;
     }
     setMode(next);
@@ -80,7 +115,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting) {
+    if (isBusy) {
       return;
     }
     setErrorMessage(null);
@@ -157,6 +192,39 @@ export default function LoginPage() {
     }
   };
 
+  const handleOAuthSignIn = async (provider: OAuthProvider) => {
+    if (isBusy) {
+      return;
+    }
+    setErrorMessage(null);
+    setNotice(null);
+
+    if (!isSupabaseConfigured) {
+      setErrorMessage(
+        "Supabase Auth is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in frontend/.env.local.",
+      );
+      return;
+    }
+
+    setOauthProvider(provider);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/` },
+      });
+      if (error) {
+        setErrorMessage(error.message);
+        setOauthProvider(null);
+      }
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "OAuth sign-in failed. Please try again.",
+      );
+      setOauthProvider(null);
+    }
+  };
+
   const isSignup = mode === "signup";
 
   return (
@@ -194,7 +262,7 @@ export default function LoginPage() {
             type="button"
             role="tab"
             aria-selected={!isSignup}
-            disabled={submitting}
+            disabled={isBusy}
             onClick={() => switchMode("signin")}
             className={`rounded-sm px-sm py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
               !isSignup
@@ -208,7 +276,7 @@ export default function LoginPage() {
             type="button"
             role="tab"
             aria-selected={isSignup}
-            disabled={submitting}
+            disabled={isBusy}
             onClick={() => switchMode("signup")}
             className={`rounded-sm px-sm py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
               isSignup
@@ -278,7 +346,7 @@ export default function LoginPage() {
                 inputMode="email"
                 autoComplete="email"
                 required
-                disabled={submitting}
+                disabled={isBusy}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@northstar.internal"
@@ -306,7 +374,7 @@ export default function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 required
-                disabled={submitting}
+                disabled={isBusy}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={isSignup ? "At least 8 characters" : "Enter your password"}
@@ -347,7 +415,7 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   required
-                  disabled={submitting}
+                  disabled={isBusy}
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   placeholder="Re-enter your password"
@@ -359,7 +427,7 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={submitting || !isSupabaseConfigured}
+            disabled={isBusy || !isSupabaseConfigured}
             className="mt-xs inline-flex w-full items-center justify-center gap-sm rounded bg-primary px-lg py-sm font-label text-label-lg text-on-primary transition-colors duration-state-change ease-state-change hover:bg-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
@@ -378,6 +446,43 @@ export default function LoginPage() {
                 : "Sign in"}
           </button>
         </form>
+
+        <div className="my-lg flex items-center gap-md">
+          <div className="h-px flex-1 bg-outline-variant" />
+          <span className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+            or continue with
+          </span>
+          <div className="h-px flex-1 bg-outline-variant" />
+        </div>
+
+        <div className="flex flex-col gap-sm sm:grid sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={isBusy || !isSupabaseConfigured}
+            onClick={() => handleOAuthSignIn("github")}
+            className="inline-flex w-full items-center justify-center gap-sm rounded border border-outline-variant bg-surface-container-lowest px-md py-sm font-label text-label-md text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {oauthProvider === "github" ? (
+              <Loader2 size={15} className="animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <GitHubIcon />
+            )}
+            <span>{oauthProvider === "github" ? "Redirecting…" : "Continue with GitHub"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy || !isSupabaseConfigured}
+            onClick={() => handleOAuthSignIn("google")}
+            className="inline-flex w-full items-center justify-center gap-sm rounded border border-outline-variant bg-surface-container-lowest px-md py-sm font-label text-label-md text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {oauthProvider === "google" ? (
+              <Loader2 size={15} className="animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <GoogleIcon />
+            )}
+            <span>{oauthProvider === "google" ? "Redirecting…" : "Continue with Google"}</span>
+          </button>
+        </div>
 
         <div className="mt-lg flex items-start gap-sm rounded-md border border-outline-variant bg-surface px-md py-sm">
           <ShieldCheck size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
