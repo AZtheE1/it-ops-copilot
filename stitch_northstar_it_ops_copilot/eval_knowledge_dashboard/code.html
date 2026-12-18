@@ -1,0 +1,469 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eval &amp; Knowledge Dashboard — Northstar IT Ops Copilot</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#4F46E5',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF2FF',
+        'on-primary-container': '#312E81',
+        'secondary': '#475569',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#F1F5F9',
+        'on-secondary-container': '#1E293B',
+        'surface': '#F8FAFC',
+        'on-surface': '#0F172A',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F1F5F9',
+        'surface-container': '#E2E8F0',
+        'surface-container-high': '#CBD5E1',
+        'on-surface-variant': '#475569',
+        'outline': '#64748B',
+        'outline-variant': '#E2E8F0',
+        'success': '#047857',
+        'on-success': '#FFFFFF',
+        'success-container': '#ECFDF5',
+        'on-success-container': '#065F46',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFFBEB',
+        'on-warning-container': '#92400E',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEF2F2',
+        'on-error-container': '#991B1B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-xs': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'drawer-toggle': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'drawer-toggle': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'drawer-toggle': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex w-full bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar (260px, shared shell) -->
+    <aside id="left-sidebar" class="w-[260px] shrink-0 min-h-[1024px] bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="p-lg flex flex-col gap-lg">
+        <!-- Brand Mark & API Status -->
+        <div class="flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm">
+            <div class="w-7 h-7 rounded bg-primary flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-on-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"></path>
+              </svg>
+            </div>
+            <span class="font-title text-title-md text-on-surface tracking-tight" data-design-text-token="title-md">Northstar IT Copilot</span>
+          </div>
+          <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-full bg-success-container border border-success/20 shrink-0" role="status">
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" class="inline-block w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">API Online</span>
+          </span>
+        </div>
+
+        <!-- Primary Button: + New Chat -->
+        <a href="../it-ops-copilot/ITOpsCopilot.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-primary text-on-primary hover:bg-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">New Chat</span>
+        </a>
+
+        <!-- Demo Role Switcher Segmented Control -->
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-outline uppercase tracking-wider" data-design-text-token="label-sm">Role Scope</span>
+            <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">
+              <span class="material-symbols-outlined text-sm text-outline" aria-hidden="true">lock</span>
+              <span>RBAC</span>
+            </span>
+          </div>
+          <div class="grid grid-cols-2 p-xs rounded bg-surface-container-low border border-outline-variant" role="tablist" aria-label="Demo Role Switcher">
+            <button type="button" role="tab" aria-selected="false" class="px-sm py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">Employee</span>
+            </button>
+            <button type="button" role="tab" aria-selected="true" class="px-sm py-1.5 rounded-sm bg-surface-container-lowest text-on-surface shadow-xs font-label text-label-md transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">IT Admin</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Recent Conversations -->
+        <nav class="flex flex-col gap-xs" aria-label="Recent conversations">
+          <span class="font-label text-label-sm text-outline uppercase tracking-wider px-sm mb-xs" data-design-text-token="label-sm">Recent</span>
+          <a href="../it-ops-copilot/ITOpsCopilot.html" class="flex items-center justify-between gap-sm px-sm py-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="truncate" data-design-text-token="body-sm">ERR_VPN_403 on macOS</span>
+          </a>
+          <a href="../it-ops-copilot/ITOpsCopilot.html" class="flex items-center justify-between gap-sm px-sm py-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="truncate" data-design-text-token="body-sm">MFA reset request</span>
+          </a>
+          <a href="../it-ops-copilot/ITOpsCopilot.html" class="flex items-center justify-between gap-sm px-sm py-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="truncate" data-design-text-token="body-sm">P2 SLA check</span>
+          </a>
+          <a href="../it-ops-copilot/ITOpsCopilot.html" class="flex items-center justify-between gap-sm px-sm py-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="truncate" data-design-text-token="body-sm">BitLocker key lookup</span>
+          </a>
+          <a href="../it-ops-copilot/ITOpsCopilot.html" class="flex items-center justify-between gap-sm px-sm py-sm rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body text-body-sm transition-colors duration-state-change ease-state-change">
+            <span class="truncate" data-design-text-token="body-sm">INC-1042 status</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Links -->
+      <footer class="p-lg border-t border-outline-variant flex flex-col gap-xs">
+        <a href="#knowledge-docs" class="flex items-center justify-between px-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-sm font-label text-label-md" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-base text-outline" aria-hidden="true">menu_book</span>
+            <span>Knowledge Docs</span>
+          </span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center px-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">10</span>
+        </a>
+        <a href="#eval-comparison" class="flex items-center justify-between px-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-sm font-label text-label-md" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-base text-outline" aria-hidden="true">alt_route</span>
+            <span>Rules</span>
+          </span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center px-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">18</span>
+        </a>
+        <a href="#" class="flex items-center justify-between px-sm py-1.5 rounded bg-primary-container text-on-primary-container transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-sm font-label text-label-md" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">analytics</span>
+            <span>Eval Metrics</span>
+          </span>
+        </a>
+      </footer>
+    </aside>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-1 min-w-0 min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Top Header -->
+      <header class="h-14 px-xl bg-surface-container-lowest border-b border-outline-variant flex items-center justify-between gap-md shrink-0">
+        <div class="flex items-center gap-md">
+          <h1 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Admin Eval &amp; Knowledge Base</h1>
+          <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-sm bg-primary-container border border-primary/20 text-on-primary-container">
+            <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">admin_panel_settings</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Public + Admin Runbooks</span>
+          </span>
+        </div>
+        <a href="../it-ops-copilot/ITOpsCopilot.html" data-component-id="button-secondary-with-icon" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-sm px-md py-xs rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-base text-on-surface-variant" aria-hidden="true">chat</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Open Copilot</span>
+        </a>
+      </header>
+
+      <div class="p-xl max-w-6xl w-full mx-auto flex flex-col gap-xl">
+
+        <!-- Top KPI Row -->
+        <section aria-label="Evaluation Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-lg flex flex-col justify-between gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Router Tier-1 Hit Rate</span>
+              <span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container" data-design-text-token="mono-xs">+4.2%</span>
+            </div>
+            <span class="font-display text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">38%</span>
+            <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">Deterministic rules &amp; ticket lookups</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-lg flex flex-col justify-between gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Citation Groundedness</span>
+              <span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-primary-container text-on-primary-container" data-design-text-token="mono-xs">Target ≥90%</span>
+            </div>
+            <span class="font-display text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">94%</span>
+            <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">Verified against golden eval set (n=250)</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-lg flex flex-col justify-between gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Refusal Accuracy</span>
+              <span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container" data-design-text-token="mono-xs">RBAC Safe</span>
+            </div>
+            <span class="font-display text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">96%</span>
+            <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">Out-of-scope &amp; admin-only blocks</span>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-lg flex flex-col justify-between gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Avg Cost / 1k Queries</span>
+              <span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container" data-design-text-token="mono-xs">-68% vs LLM</span>
+            </div>
+            <span class="font-display text-display-md text-on-surface tabular-nums" data-design-text-token="display-md">$0.42</span>
+            <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">Blended across Tier 1–3 routing</span>
+          </article>
+        </section>
+
+        <!-- Compact Comparison Table -->
+        <section id="eval-comparison" class="flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Architecture Benchmark Comparison</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Offline evaluation across 250 internal IT support queries, error-code lookups, and RBAC boundary tests.</p>
+            </div>
+            <span class="font-mono text-mono-xs text-outline" data-design-text-token="mono-xs">eval_run_2026_12_18</span>
+          </div>
+
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface border-b border-outline-variant">
+                <tr>
+                  <th scope="col" class="px-lg py-md">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Pipeline</span>
+                  </th>
+                  <th scope="col" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Accuracy</span>
+                  </th>
+                  <th scope="col" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Exact Error Code Hit</span>
+                  </th>
+                  <th scope="col" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Latency p50</span>
+                  </th>
+                  <th scope="col" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Cost / 1k</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md">
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">LLM-Only (Zero-Shot)</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">61.4%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">29.0%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">890 ms</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">$1.31</span>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md">
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Naive Vector RAG (Dense Only)</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">79.8%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">64.5%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">540 ms</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">$0.68</span>
+                  </td>
+                </tr>
+                <tr class="bg-primary-container/40 hover:bg-primary-container/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Hybrid RRF + Router</span>
+                      <span class="font-label text-label-sm px-sm py-0.5 rounded-full bg-primary-container text-on-primary-container border border-primary/20" data-design-text-token="label-sm">Active</span>
+                    </div>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">94.2%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">98.4%</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">380 ms</span>
+                  </td>
+                  <td class="px-lg py-md text-right">
+                    <span class="font-mono text-mono-sm text-on-success-container tabular-nums" data-design-text-token="mono-sm">$0.42</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Knowledge Base Documents Table -->
+        <section id="knowledge-docs" class="flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Indexed Knowledge Documents</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">RBAC-scoped policies and admin runbooks chunked for BM25 + dense vector hybrid retrieval.</p>
+            </div>
+            <span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">10 documents · 148 chunks</span>
+          </div>
+
+          <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface border-b border-outline-variant">
+                <tr>
+                  <th scope="col" aria-sort="ascending" class="px-lg py-md">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Doc Code</span>
+                  </th>
+                  <th scope="col" aria-sort="none" class="px-lg py-md">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Title</span>
+                  </th>
+                  <th scope="col" aria-sort="none" class="px-lg py-md">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">RBAC Scope</span>
+                  </th>
+                  <th scope="col" aria-sort="none" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Chunks</span>
+                  </th>
+                  <th scope="col" aria-sort="none" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Version</span>
+                  </th>
+                  <th scope="col" aria-sort="none" class="px-lg py-md text-right">
+                    <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Last Indexed</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-POL-001</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">VPN Authentication &amp; Error Remediation</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container border border-success/20" data-design-text-token="mono-xs">public</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">18</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v2.4</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-18 07:12 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-POL-002</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Hardware &amp; Laptop Refresh Eligibility</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container border border-success/20" data-design-text-token="mono-xs">public</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">12</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v1.9</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-17 21:05 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-NET-014</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">macOS WireGuard Client CLI Reference</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container border border-success/20" data-design-text-token="mono-xs">public</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">16</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v3.1</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-18 06:40 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-SEC-008</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Phishing Triage &amp; Credential Escalation</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container border border-success/20" data-design-text-token="mono-xs">public</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">14</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v2.0</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-16 14:22 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-MFA-005</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Okta Verify &amp; FIDO2 Hardware Key Recovery</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-success-container text-on-success-container border border-success/20" data-design-text-token="mono-xs">public</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">15</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v2.2</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-15 19:10 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-ADM-101</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Gateway Certificate Rotation Runbook</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-warning-container text-on-warning-container border border-warning/20" data-design-text-token="mono-xs">it_admin</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">21</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v4.0</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-18 05:55 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-ADM-102</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">BitLocker &amp; FileVault Escrow Key Lookup</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-warning-container text-on-warning-container border border-warning/20" data-design-text-token="mono-xs">it_admin</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">11</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v1.6</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-14 11:30 UTC</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                  <td class="px-lg py-md"><span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">IT-ADM-103</span></td>
+                  <td class="px-lg py-md"><span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">P1/P2 Incident Escalation &amp; PagerDuty Matrix</span></td>
+                  <td class="px-lg py-md"><span class="font-mono text-mono-xs px-xs py-0.5 rounded-sm bg-warning-container text-on-warning-container border border-warning/20" data-design-text-token="mono-xs">it_admin</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">19</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">v3.3</span></td>
+                  <td class="px-lg py-md text-right"><span class="font-mono text-mono-xs text-outline tabular-nums" data-design-text-token="mono-xs">2026-12-18 04:15 UTC</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+
+
+</body></html>

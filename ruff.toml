@@ -1,0 +1,5 @@
+line-length = 100
+src = ["backend"]
+
+[lint.isort]
+known-first-party = ["app"]
