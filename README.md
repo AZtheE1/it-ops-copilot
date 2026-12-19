@@ -18,6 +18,12 @@
 
 > *Render free tier may take ~30–60s to wake on first request.*
 
+## Screenshots
+
+| <img src="screenshot/app_dashboard.png" alt="Northstar Copilot workspace showing a Tier-1 phishing reply and a grounded VPN error answer" width="100%" /><br />**Copilot workspace** — Tier-1 rule reply and grounded chat. | <img src="screenshot/control_pannel.png" alt="Jump to command palette listing Copilot, Knowledge Docs, Rules, Tickets, Admin Traces, and sample queries" width="100%" /><br />**Command palette** — `⌘K` navigation and sample queries. |
+|---|---|
+| <img src="screenshot/Rag.png" alt="Tier 3 RAG answer for ERR_VPN_403 with an inline IT-POL-001 citation" width="100%" /><br />**Hybrid RAG answer** — Tier 3 reply with an inline policy citation. | <img src="screenshot/accesscontrol_refusal.png" alt="Refusal reply for a restricted ERR_IAM_610 request from an employee" width="100%" /><br />**Access control** — Restricted error code refused for an employee. |
+
 ---
 
 A portfolio-grade hybrid AI support engine built for a fictional organization, **Northstar Labs**. It answers IT support questions by routing every request through the cheapest deterministic layer first, and only reaching for an LLM when needed — with RBAC enforced in SQL, PII redaction before routing, and an audit trail for every request.
