@@ -25,6 +25,9 @@ interface CopilotContextValue {
   newChatNonce: number;
   chatBusy: boolean;
   setChatBusy: (busy: boolean) => void;
+  queuedPrompt: string | null;
+  queuePrompt: (prompt: string) => void;
+  consumeQueuedPrompt: () => void;
 }
 
 const CopilotContext = createContext<CopilotContextValue | null>(null);
@@ -45,6 +48,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [newChatNonce, setNewChatNonce] = useState(0);
   const [chatBusy, setChatBusyState] = useState(false);
+  const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
 
   const refreshConversations = useCallback(async () => {
     if (!token) {
@@ -84,6 +88,14 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     setChatBusyState(busy);
   }, []);
 
+  const queuePrompt = useCallback((prompt: string) => {
+    setQueuedPrompt(prompt);
+  }, []);
+
+  const consumeQueuedPrompt = useCallback(() => {
+    setQueuedPrompt(null);
+  }, []);
+
   const value = useMemo<CopilotContextValue>(
     () => ({
       conversations,
@@ -96,6 +108,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
       newChatNonce,
       chatBusy,
       setChatBusy,
+      queuedPrompt,
+      queuePrompt,
+      consumeQueuedPrompt,
     }),
     [
       conversations,
@@ -108,6 +123,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
       newChatNonce,
       chatBusy,
       setChatBusy,
+      queuedPrompt,
+      queuePrompt,
+      consumeQueuedPrompt,
     ],
   );
 

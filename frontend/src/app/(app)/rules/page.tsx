@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, ListTree, RefreshCw } from "lucide-react";
+import { Lightbulb, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
@@ -73,7 +73,7 @@ function RulesContent() {
               disabled={loading}
               aria-label="Refresh rules"
               title="Refresh rules"
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-surface-container-low hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-subtle hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
                 size={14}
@@ -85,87 +85,91 @@ function RulesContent() {
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-lg py-xl md:px-xl">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-lg">
-          <div className="flex flex-wrap items-center justify-between gap-sm rounded-md border border-outline-variant bg-surface-container-lowest px-md py-sm">
-            <div className="flex items-center gap-sm">
-              <ListTree size={15} className="text-primary" aria-hidden="true" />
-              <span className="font-label text-label-md text-on-surface">Active Tier-1 rules</span>
-              <span className="inline-flex min-w-[28px] items-center justify-center rounded-full border border-outline-variant bg-surface-container-low px-sm py-0.5 font-mono text-mono-xs text-on-surface-variant tabular-nums">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-4xl flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3 md:px-6">
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-medium text-ink">Active Tier-1 rules</span>
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 {loading ? "…" : orderedRules.length}
               </span>
             </div>
-            <p className="font-body text-body-sm text-on-surface-variant">
+            <p className="text-[12px] text-ink-muted">
               Priority ordered · lower priority fires first · zero LLM cost
             </p>
           </div>
 
-          {error ? <ErrorBanner error={error} onRetry={refresh} /> : null}
+          {error ? (
+            <ErrorBanner error={error} onRetry={refresh} className="mx-4 mt-3 rounded-md md:mx-6" />
+          ) : null}
 
           {loading ? (
             <ListSkeleton rows={4} />
           ) : error ? null : orderedRules.length === 0 ? (
-            <div className="flex flex-col items-center gap-sm rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest px-lg py-2xl text-center">
-              <ListTree size={22} className="text-outline" aria-hidden="true" />
-              <p className="font-title text-title-md text-on-surface">No active rules</p>
-              <p className="font-body text-body-sm text-on-surface-variant">
+            <div className="flex flex-col items-center gap-1.5 px-4 py-16 text-center">
+              <p className="text-[13px] font-medium text-ink">No active rules</p>
+              <p className="max-w-md text-[12px] leading-relaxed text-ink-muted">
                 No active Tier-1 rules were returned for this domain. Deterministic rule matches
                 will fall through to the semantic cache and retrieval tiers.
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-md">
+            <div className="flex flex-col divide-y divide-hairline">
               {orderedRules.map((rule) => {
                 const patterns = Array.isArray(rule.patterns) ? rule.patterns : [];
                 return (
                   <article
                     key={rule.id}
-                    className="flex flex-col gap-md rounded-lg border border-outline-variant bg-surface-container-lowest p-lg"
+                    className="flex flex-col gap-2.5 px-4 py-4 md:px-6"
                   >
-                    <header className="flex flex-wrap items-start justify-between gap-sm">
-                      <div className="flex min-w-0 flex-wrap items-center gap-sm">
-                        <span className="inline-flex items-center rounded-sm border border-primary/20 bg-primary-container px-sm py-0.5 font-mono text-mono-xs text-on-primary-container tabular-nums">
+                    <header className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                           priority {rule.priority}
                         </span>
-                        <span className="break-all font-mono text-mono-md text-on-surface">
+                        <span className="break-all font-mono text-[12px] text-ink">
                           {rule.rule_key}
                         </span>
-                        <span className="font-mono text-mono-xs text-outline">
+                        <span className="font-mono text-[11px] text-ink-muted">
                           {rule.match_type}
                         </span>
                       </div>
-                      <span className="inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-sm py-0.5 font-label text-label-sm text-on-surface-variant">
+                      <span className="text-[11px] text-ink-muted">
                         {titleCase(rule.category)}
                       </span>
                     </header>
 
-                    <div className="flex flex-wrap items-center gap-xs">
-                      <span className="mr-xs font-label text-label-sm uppercase tracking-wider text-outline">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="mr-1 text-[11px] uppercase tracking-wider text-ink-muted">
                         Patterns
                       </span>
                       {patterns.length > 0 ? (
                         patterns.map((pattern, index) => (
                           <code
                             key={`${rule.id}-pattern-${index}`}
-                            className="inline-flex max-w-full items-center break-all rounded-sm border border-outline-variant bg-surface px-xs py-0.5 font-mono text-mono-xs text-on-surface"
+                            className="inline-flex max-w-full items-center break-all rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
                           >
                             {String(pattern)}
                           </code>
                         ))
                       ) : (
-                        <span className="font-mono text-mono-xs text-outline">—</span>
+                        <span className="font-mono text-[11px] text-ink-muted">—</span>
                       )}
                     </div>
 
-                    <p className="whitespace-pre-wrap break-words font-body text-body-md text-on-surface">
+                    <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink">
                       {rule.reply_text}
                     </p>
 
                     {rule.action_hint ? (
-                      <div className="flex items-start gap-sm rounded-md border border-primary/15 bg-primary-container/60 px-md py-sm text-on-primary-container">
-                        <Lightbulb size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                        <p className="font-body text-body-sm">
-                          <span className="font-label text-label-sm">Action hint: </span>
+                      <div className="flex items-start gap-2 border-l-2 border-hairline pl-3">
+                        <Lightbulb
+                          size={13}
+                          className="mt-0.5 shrink-0 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <p className="text-[12px] leading-relaxed text-ink-secondary">
+                          <span className="font-medium text-ink">Action hint: </span>
                           {rule.action_hint}
                         </p>
                       </div>

@@ -4,32 +4,17 @@ import { Globe, ShieldCheck } from "lucide-react";
 
 import type { TierUsed, UserRole } from "@/lib/types";
 
-const TIER_STYLES: Record<TierUsed, { label: string; className: string; dotClassName: string }> = {
-  tier1_rule: {
-    label: "Tier 1 · Rule",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    dotClassName: "bg-emerald-600",
-  },
-  tier2_cache: {
-    label: "Tier 2 · Cache",
-    className: "border-sky-200 bg-sky-50 text-sky-800",
-    dotClassName: "bg-sky-600",
-  },
-  tool_call: {
-    label: "Tool Call",
-    className: "border-amber-200 bg-amber-50 text-amber-800",
-    dotClassName: "bg-amber-600",
-  },
-  tier3_rag_llm: {
-    label: "Tier 3 · Hybrid RAG",
-    className: "border-primary/20 bg-primary-container text-on-primary-container",
-    dotClassName: "bg-primary",
-  },
-  refusal: {
-    label: "Refusal",
-    className: "border-rose-200 bg-rose-50 text-rose-800",
-    dotClassName: "bg-rose-600",
-  },
+interface TierStyle {
+  label: string;
+  dotClass: string;
+}
+
+const TIER_STYLES: Record<TierUsed, TierStyle> = {
+  tier1_rule: { label: "Tier 1 · Rule", dotClass: "bg-tier1" },
+  tier2_cache: { label: "Tier 2 · Cache", dotClass: "bg-tier2" },
+  tool_call: { label: "Tool Call", dotClass: "bg-tool" },
+  tier3_rag_llm: { label: "Tier 3 · RAG", dotClass: "bg-tier3" },
+  refusal: { label: "Refusal", dotClass: "bg-refusal" },
 };
 
 export const ALL_TIERS: TierUsed[] = [
@@ -44,13 +29,17 @@ export function tierLabel(tier: TierUsed): string {
   return TIER_STYLES[tier].label;
 }
 
+export function tierDotClass(tier: TierUsed): string {
+  return TIER_STYLES[tier].dotClass;
+}
+
 export function TierBadge({ tier, className = "" }: { tier: TierUsed; className?: string }) {
   const style = TIER_STYLES[tier];
   return (
     <span
-      className={`inline-flex items-center gap-xs whitespace-nowrap rounded-full border px-sm py-0.5 font-label text-label-sm ${style.className} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] text-ink-secondary ${className}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dotClassName}`} aria-hidden="true" />
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dotClass}`} aria-hidden="true" />
       {style.label}
     </span>
   );
@@ -60,13 +49,17 @@ export function TierKeyBadge({ tier, active }: { tier: TierUsed; active: boolean
   const style = TIER_STYLES[tier];
   return (
     <span
-      className={`inline-flex items-center rounded-sm border px-xs py-0.5 font-mono text-mono-xs ${
-        active
-          ? style.className
-          : "border-outline-variant bg-surface text-outline"
+      className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
+        active ? "text-ink" : "text-ink-muted"
       }`}
       title={style.label}
     >
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dotClass} ${
+          active ? "" : "opacity-40"
+        }`}
+        aria-hidden="true"
+      />
       {tier}
     </span>
   );
@@ -81,26 +74,24 @@ export function ScopeBadge({
 }) {
   if (role === "it_admin") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-xs rounded-sm border border-primary/20 bg-primary-container px-sm py-0.5 text-on-primary-container">
-        <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
-        <span className="font-label text-label-sm">Public + Admin Runbooks</span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-ink-muted">
+        <ShieldCheck size={13} aria-hidden="true" />
+        <span>Public + Admin Runbooks</span>
       </span>
     );
   }
   if (role === "employee") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-xs rounded-sm border border-outline-variant bg-surface-container-low px-sm py-0.5 text-on-surface-variant">
-        <Globe size={14} className="text-outline" aria-hidden="true" />
-        <span className="font-label text-label-sm">Public Docs</span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-ink-muted">
+        <Globe size={13} aria-hidden="true" />
+        <span>Public Docs</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-xs rounded-sm border border-outline-variant bg-surface-container-low px-sm py-0.5 text-on-surface-variant">
-      <Globe size={14} className="text-outline" aria-hidden="true" />
-      <span className="font-label text-label-sm">
-        {verifying ? "Verifying scope…" : "Scope unavailable"}
-      </span>
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-ink-muted">
+      <Globe size={13} aria-hidden="true" />
+      <span>{verifying ? "Verifying scope…" : "Scope unavailable"}</span>
     </span>
   );
 }
@@ -113,45 +104,36 @@ export function RoleBadge({
   loading: boolean;
 }) {
   if (loading) {
-    return (
-      <span className="inline-flex items-center rounded-sm border border-outline-variant bg-surface px-sm py-0.5 font-mono text-mono-xs text-outline">
-        Verifying role…
-      </span>
-    );
+    return <span className="font-mono text-[11px] text-ink-muted">Verifying role…</span>;
   }
   if (role === "it_admin") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sm border border-primary/20 bg-primary-container px-sm py-0.5 font-mono text-mono-xs text-on-primary-container">
-        <ShieldCheck size={12} aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
+        <ShieldCheck size={13} aria-hidden="true" />
         IT Admin
       </span>
     );
   }
   if (role === "employee") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sm border border-success/20 bg-success-container px-sm py-0.5 font-mono text-mono-xs text-on-success-container">
-        <Globe size={12} aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
+        <Globe size={13} aria-hidden="true" />
         Employee
       </span>
     );
   }
-  return (
-    <span className="inline-flex items-center rounded-sm border border-warning/20 bg-warning-container px-sm py-0.5 font-mono text-mono-xs text-on-warning-container">
-      Role unavailable
-    </span>
-  );
+  return <span className="font-mono text-[11px] text-ink-muted">Role unavailable</span>;
 }
 
 export function AccessLevelBadge({ level }: { level: string }) {
-  const isAdmin = level === "it_admin";
   return (
-    <span
-      className={`inline-flex items-center rounded-sm border px-xs py-0.5 font-mono text-mono-xs ${
-        isAdmin
-          ? "border-warning/20 bg-warning-container text-on-warning-container"
-          : "border-success/20 bg-success-container text-on-success-container"
-      }`}
-    >
+    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-secondary">
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          level === "it_admin" ? "bg-ink" : "bg-ink-muted"
+        }`}
+        aria-hidden="true"
+      />
       {level}
     </span>
   );

@@ -20,7 +20,7 @@ export function formatMs(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return "—";
   }
-  return `${Math.round(value)} ms`;
+  return `${Math.round(value)}ms`;
 }
 
 export function formatNumber(value: number | null | undefined): string {

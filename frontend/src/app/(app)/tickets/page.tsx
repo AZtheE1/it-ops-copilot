@@ -39,7 +39,12 @@ const PRIORITY_OPTIONS: ReadonlyArray<{ value: TicketPriority; label: string }> 
 ];
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-outline-variant bg-surface-container-lowest px-md py-sm font-body text-body-md text-on-surface placeholder:text-outline transition-colors duration-state-change ease-state-change focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-ink-muted transition-colors focus:border-ink-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
+
+const PRIMARY_BUTTON_CLASS =
+  "inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-[13px] font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40";
+
+const FORM_ERROR_CLASS = "flex items-start gap-2 text-[12px] leading-relaxed text-ink-secondary";
 
 function TicketsContent() {
   const { token } = useAuth();
@@ -155,43 +160,40 @@ function TicketsContent() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader title="Tickets" />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-lg py-xl md:px-xl">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-lg">
-          <div className="flex flex-wrap items-center justify-between gap-sm rounded-md border border-outline-variant bg-surface-container-lowest px-md py-sm">
-            <div className="flex items-center gap-sm">
-              <TicketIcon size={15} className="text-primary" aria-hidden="true" />
-              <span className="font-label text-label-md text-on-surface">IT Service Desk tools</span>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-6xl flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3 md:px-6">
+            <div className="flex items-center gap-2">
+              <TicketIcon size={14} className="text-ink-muted" aria-hidden="true" />
+              <span className="text-[12px] font-medium text-ink">IT Service Desk tools</span>
             </div>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Lookups are ownership-scoped · new tickets default to Open with an SLA due time from
-              the priority policy
+            <p className="text-[12px] text-ink-muted">
+              Lookups are ownership-scoped · new tickets default to Open with an SLA due time
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-lg xl:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-lg">
-              <section className="flex flex-col gap-md rounded-lg border border-outline-variant bg-surface-container-lowest p-lg">
-                <header className="flex items-start gap-sm">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary-container text-primary">
-                    <Search size={15} aria-hidden="true" />
-                  </div>
+          <div className="grid grid-cols-1 divide-y divide-hairline xl:grid-cols-2 xl:divide-x xl:divide-y-0">
+            <div className="flex min-w-0 flex-col gap-5 px-4 py-5 md:px-6">
+              <section className="flex flex-col gap-3">
+                <header className="flex items-start gap-2.5">
+                  <Search size={15} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
                   <div>
-                    <h2 className="font-title text-title-md text-on-surface">Look up a ticket</h2>
-                    <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
+                    <h2 className="text-[13px] font-semibold text-ink">Look up a ticket</h2>
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">
                       Search by ticket number. Employees see tickets they own or unassigned tickets;
                       IT Admins can look up any ticket.
                     </p>
                   </div>
                 </header>
 
-                <form onSubmit={handleLookup} noValidate className="flex flex-col gap-sm">
+                <form onSubmit={handleLookup} noValidate className="flex flex-col gap-2">
                   <label
                     htmlFor="lookup-ticket-number"
-                    className="font-label text-label-md text-on-surface"
+                    className="text-[12px] text-ink-secondary"
                   >
                     Ticket number
                   </label>
-                  <div className="flex flex-col gap-sm sm:flex-row">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       id="lookup-ticket-number"
                       name="ticket_number"
@@ -203,27 +205,28 @@ function TicketsContent() {
                       placeholder="INC-1042"
                       autoComplete="off"
                       spellCheck={false}
-                      className={`${INPUT_CLASS} font-mono text-mono-md uppercase sm:flex-1`}
+                      className={`${INPUT_CLASS} font-mono uppercase sm:flex-1`}
                     />
                     <button
                       type="submit"
                       disabled={lookupBusy || !token}
-                      className="inline-flex shrink-0 items-center justify-center gap-sm rounded bg-primary px-lg py-sm font-label text-label-lg text-on-primary transition-colors duration-state-change ease-state-change hover:bg-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`${PRIMARY_BUTTON_CLASS} shrink-0`}
                     >
                       {lookupBusy ? (
-                        <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                       ) : (
-                        <Search size={15} aria-hidden="true" />
+                        <Search size={14} aria-hidden="true" />
                       )}
                       {lookupBusy ? "Looking up…" : "Look up"}
                     </button>
                   </div>
                   {lookupFormError ? (
-                    <p
-                      role="alert"
-                      className="rounded border border-error/20 bg-error-container px-md py-sm font-body text-body-sm text-on-error-container"
-                    >
-                      {lookupFormError}
+                    <p role="alert" className={FORM_ERROR_CLASS}>
+                      <span
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-refusal"
+                        aria-hidden="true"
+                      />
+                      <span>{lookupFormError}</span>
                     </p>
                   ) : null}
                 </form>
@@ -231,6 +234,7 @@ function TicketsContent() {
                 {lookupError ? (
                   <ErrorBanner
                     error={lookupError}
+                    className="rounded-md"
                     onRetry={
                       TICKET_NUMBER_PATTERN.test(lookupNumber.trim().toUpperCase()) && !lookupBusy
                         ? () => void runLookup(lookupNumber.trim().toUpperCase())
@@ -242,34 +246,29 @@ function TicketsContent() {
               </section>
 
               {lookupTicket ? (
-                <div aria-live="polite">
+                <div aria-live="polite" className="border-t border-hairline pt-4">
                   <TicketCard ticket={lookupTicket} heading="Ticket found" />
                 </div>
               ) : null}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-lg">
-              <section className="flex flex-col gap-md rounded-lg border border-outline-variant bg-surface-container-lowest p-lg">
-                <header className="flex items-start gap-sm">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary-container text-primary">
-                    <Plus size={15} aria-hidden="true" />
-                  </div>
+            <div className="flex min-w-0 flex-col gap-5 px-4 py-5 md:px-6">
+              <section className="flex flex-col gap-3">
+                <header className="flex items-start gap-2.5">
+                  <Plus size={15} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
                   <div>
-                    <h2 className="font-title text-title-md text-on-surface">Create a ticket</h2>
-                    <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
+                    <h2 className="text-[13px] font-semibold text-ink">Create a ticket</h2>
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">
                       Submit an IT request. Priority sets the SLA target automatically; you can
                       optionally attach the error code you encountered.
                     </p>
                   </div>
                 </header>
 
-                <form onSubmit={handleCreate} noValidate className="flex flex-col gap-md">
-                  <div className="grid grid-cols-1 gap-md sm:grid-cols-2">
-                    <div className="flex flex-col gap-xs">
-                      <label
-                        htmlFor="ticket-category"
-                        className="font-label text-label-md text-on-surface"
-                      >
+                <form onSubmit={handleCreate} noValidate className="flex flex-col gap-3.5">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="ticket-category" className="text-[12px] text-ink-secondary">
                         Category
                       </label>
                       <select
@@ -287,11 +286,8 @@ function TicketsContent() {
                         ))}
                       </select>
                     </div>
-                    <div className="flex flex-col gap-xs">
-                      <label
-                        htmlFor="ticket-priority"
-                        className="font-label text-label-md text-on-surface"
-                      >
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="ticket-priority" className="text-[12px] text-ink-secondary">
                         Priority
                       </label>
                       <select
@@ -311,15 +307,12 @@ function TicketsContent() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-xs">
-                    <div className="flex items-center justify-between gap-sm">
-                      <label
-                        htmlFor="ticket-summary"
-                        className="font-label text-label-md text-on-surface"
-                      >
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="ticket-summary" className="text-[12px] text-ink-secondary">
                         Summary
                       </label>
-                      <span className="font-mono text-mono-xs text-outline tabular-nums">
+                      <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                         {summary.length}/500
                       </span>
                     </div>
@@ -336,12 +329,9 @@ function TicketsContent() {
                     />
                   </div>
 
-                  <div className="flex flex-col gap-xs">
-                    <label
-                      htmlFor="ticket-error-code"
-                      className="font-label text-label-md text-on-surface"
-                    >
-                      Error code <span className="font-body text-body-sm text-outline">(optional)</span>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="ticket-error-code" className="text-[12px] text-ink-secondary">
+                      Error code <span className="text-ink-muted">(optional)</span>
                     </label>
                     <input
                       id="ticket-error-code"
@@ -354,20 +344,21 @@ function TicketsContent() {
                       placeholder="ERR_VPN_403"
                       autoComplete="off"
                       spellCheck={false}
-                      className={`${INPUT_CLASS} font-mono text-mono-md uppercase`}
+                      className={`${INPUT_CLASS} font-mono uppercase`}
                     />
-                    <p className="font-body text-body-sm text-on-surface-variant">
-                      Use the <code className="font-mono text-mono-xs">ERR_</code> prefix with
-                      uppercase letters, digits, or underscores.
+                    <p className="text-[12px] text-ink-muted">
+                      Use the <code className="font-mono text-[11px] text-ink-secondary">ERR_</code>{" "}
+                      prefix with uppercase letters, digits, or underscores.
                     </p>
                   </div>
 
                   {createFormError ? (
-                    <p
-                      role="alert"
-                      className="rounded border border-error/20 bg-error-container px-md py-sm font-body text-body-sm text-on-error-container"
-                    >
-                      {createFormError}
+                    <p role="alert" className={FORM_ERROR_CLASS}>
+                      <span
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-refusal"
+                        aria-hidden="true"
+                      />
+                      <span>{createFormError}</span>
                     </p>
                   ) : null}
 
@@ -375,12 +366,12 @@ function TicketsContent() {
                     <button
                       type="submit"
                       disabled={createBusy || !token}
-                      className="inline-flex items-center justify-center gap-sm rounded bg-primary px-lg py-sm font-label text-label-lg text-on-primary transition-colors duration-state-change ease-state-change hover:bg-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      className={PRIMARY_BUTTON_CLASS}
                     >
                       {createBusy ? (
-                        <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                       ) : (
-                        <Plus size={15} aria-hidden="true" />
+                        <Plus size={14} aria-hidden="true" />
                       )}
                       {createBusy ? "Creating ticket…" : "Create ticket"}
                     </button>
@@ -388,12 +379,16 @@ function TicketsContent() {
                 </form>
 
                 {createError ? (
-                  <ErrorBanner error={createError} onDismiss={() => setCreateError(null)} />
+                  <ErrorBanner
+                    error={createError}
+                    className="rounded-md"
+                    onDismiss={() => setCreateError(null)}
+                  />
                 ) : null}
               </section>
 
               {createdTicket ? (
-                <div aria-live="polite">
+                <div aria-live="polite" className="border-t border-hairline pt-4">
                   <TicketCard ticket={createdTicket} heading="Ticket created" />
                 </div>
               ) : null}

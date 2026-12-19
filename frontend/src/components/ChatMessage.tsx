@@ -1,7 +1,8 @@
 "use client";
 
-import { Loader2, Sparkles, Telescope, ThumbsDown, ThumbsUp } from "lucide-react";
-import { useState } from "react";
+import { motion } from "framer-motion";
+import { Check, Copy, Loader2, Telescope, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { MarkdownContent } from "@/components/MarkdownContent";
@@ -17,6 +18,93 @@ interface ChatMessageProps {
   selected: boolean;
   onSelect: (messageId: string) => void;
   onCitationClick: (messageId: string, docCode: string, section: string | null) => void;
+}
+
+const ROUTING_STEPS = ["PII Check", "Tier 1 Rules", "Cache", "Tools", "Hybrid RAG", "LLM"];
+
+function RoutingStepper() {
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveStep((current) => (current + 1) % ROUTING_STEPS.length);
+    }, 550);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div
+      className="flex flex-col gap-2"
+      role="status"
+      aria-label="Routing your request through guardrails, rules, cache, tools, retrieval, and LLM"
+    >
+      <div className="flex items-center gap-2 text-[12px] text-ink-muted">
+        <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+        <span>Routing request…</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11px]">
+        {ROUTING_STEPS.map((step, index) => (
+          <span key={step} className="inline-flex items-center gap-1.5">
+            {index > 0 ? (
+              <span className="text-ink-muted/40" aria-hidden="true">
+                →
+              </span>
+            ) : null}
+            <motion.span
+              animate={{ opacity: index === activeStep ? 1 : 0.4 }}
+              transition={{ duration: 0.2 }}
+              className={index === activeStep ? "text-ink" : "text-ink-muted"}
+            >
+              {step}
+            </motion.span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+      timerRef.current = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard may be unavailable in some browser contexts.
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      aria-label={copied ? "Copied reply" : "Copy reply"}
+      title="Copy reply"
+      className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-ink-muted transition-colors hover:bg-subtle hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      {copied ? (
+        <Check size={12} aria-hidden="true" />
+      ) : (
+        <Copy size={12} aria-hidden="true" />
+      )}
+      <span>{copied ? "Copied" : "Copy"}</span>
+    </button>
+  );
 }
 
 function FeedbackControls({ messageId, persisted }: { messageId: string; persisted: boolean }) {
@@ -45,14 +133,15 @@ function FeedbackControls({ messageId, persisted }: { messageId: string; persist
   }
 
   return (
-    <div className="flex items-center gap-xs">
+    <div className="flex items-center gap-0.5">
       {feedbackError ? (
         <span
           role="status"
-          className="mr-xs font-mono text-mono-xs text-error"
+          className="mr-1 inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted"
           title={`${feedbackError.message} ${describeApiError(feedbackError).hint}`}
         >
-          Feedback failed · {feedbackError.code}
+          <span className="h-1.5 w-1.5 rounded-full bg-refusal" aria-hidden="true" />
+          Failed · {feedbackError.code}
         </span>
       ) : null}
       <button
@@ -62,16 +151,14 @@ function FeedbackControls({ messageId, persisted }: { messageId: string; persist
         title={persisted ? "Helpful" : "Feedback unavailable for unpersisted messages"}
         disabled={!canSubmit}
         onClick={() => void rate(1)}
-        className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-          rating === 1
-            ? "border-success/25 bg-success-container text-success"
-            : "border-transparent text-outline hover:bg-surface-container-low hover:text-on-surface"
+        className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 ${
+          rating === 1 ? "bg-subtle text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"
         }`}
       >
         {submitting === 1 ? (
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
         ) : (
-          <ThumbsUp size={14} aria-hidden="true" />
+          <ThumbsUp size={13} aria-hidden="true" />
         )}
       </button>
       <button
@@ -81,16 +168,14 @@ function FeedbackControls({ messageId, persisted }: { messageId: string; persist
         title={persisted ? "Not helpful" : "Feedback unavailable for unpersisted messages"}
         disabled={!canSubmit}
         onClick={() => void rate(-1)}
-        className={`inline-flex h-7 w-7 items-center justify-center rounded border transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-          rating === -1
-            ? "border-error/25 bg-error-container text-error"
-            : "border-transparent text-outline hover:bg-surface-container-low hover:text-on-surface"
+        className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 ${
+          rating === -1 ? "bg-subtle text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"
         }`}
       >
         {submitting === -1 ? (
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
         ) : (
-          <ThumbsDown size={14} aria-hidden="true" />
+          <ThumbsDown size={13} aria-hidden="true" />
         )}
       </button>
     </div>
@@ -100,63 +185,52 @@ function FeedbackControls({ messageId, persisted }: { messageId: string; persist
 export function ChatMessage({ message, selected, onSelect, onCitationClick }: ChatMessageProps) {
   if (message.role === "user") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[88%] rounded-lg border border-primary/15 bg-primary-container px-lg py-md text-on-primary-container sm:max-w-[80%]">
-          <p className="whitespace-pre-wrap break-words font-body text-body-md text-pretty">
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className="flex justify-end"
+      >
+        <div className="max-w-[85%] rounded-md bg-subtle px-4 py-3">
+          <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink text-pretty">
             {message.content}
           </p>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   if (message.pending) {
     return (
-      <article className="flex flex-col gap-md rounded-lg border border-outline-variant bg-surface-container-lowest p-lg">
-        <div className="flex items-center gap-sm">
-          <div className="flex h-6 w-6 items-center justify-center rounded bg-primary text-on-primary">
-            <Sparkles size={12} aria-hidden="true" />
-          </div>
-          <span className="font-label text-label-md text-on-surface-variant">Northstar Copilot</span>
-        </div>
-        <div className="flex items-center gap-sm rounded-md border border-outline-variant bg-surface px-md py-sm text-on-surface-variant">
-          <Loader2 size={15} className="shrink-0 animate-spin text-primary" aria-hidden="true" />
-          <span className="font-body text-body-sm">
-            Thinking through Tier-1 rules, semantic cache, tools, and hybrid retrieval…
-          </span>
-        </div>
-      </article>
+      <motion.article
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className="flex flex-col gap-2.5"
+      >
+        <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">Northstar</p>
+        <RoutingStepper />
+      </motion.article>
     );
   }
 
   return (
-    <article
-      onClick={() => onSelect(message.id)}
-      className={`flex cursor-pointer flex-col gap-md rounded-lg border bg-surface-container-lowest p-lg transition-colors duration-state-change ease-state-change ${
-        selected
-          ? "border-primary/50 ring-1 ring-primary/15"
-          : "border-outline-variant hover:border-outline"
-      }`}
+    <motion.article
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="flex flex-col gap-3"
     >
-      <header className="flex flex-wrap items-center justify-between gap-sm">
-        <div className="flex items-center gap-sm">
-          <div className="flex h-6 w-6 items-center justify-center rounded bg-primary text-on-primary">
-            <Sparkles size={12} aria-hidden="true" />
-          </div>
-          <span className="font-label text-label-md text-on-surface-variant">Northstar Copilot</span>
-          {selected ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary-container px-sm py-0.5 font-label text-label-sm text-on-primary-container">
-              <Telescope size={11} aria-hidden="true" />
-              Inspecting
-            </span>
-          ) : null}
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+          Northstar
+        </span>
         {message.created_at ? (
-          <span className="font-mono text-mono-xs text-outline tabular-nums">
+          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
             {formatUtc(message.created_at)}
           </span>
         ) : null}
-      </header>
+      </div>
 
       <MarkdownContent
         content={message.content}
@@ -164,46 +238,43 @@ export function ChatMessage({ message, selected, onSelect, onCitationClick }: Ch
       />
 
       {message.tool_calls.length > 0 ? (
-        <div className="flex flex-col gap-sm">
+        <div className="flex flex-col gap-3">
           {message.tool_calls.map((call, index) => (
             <ToolCallCard key={`${call.tool}-${index}`} call={call} />
           ))}
         </div>
       ) : null}
 
-      <footer className="flex flex-wrap items-center justify-between gap-md border-t border-outline-variant pt-md">
-        <div className="flex flex-wrap items-center gap-md">
+      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted">
           {message.tier_used ? (
             <TierBadge tier={message.tier_used} />
           ) : (
-            <span className="inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-sm py-0.5 font-label text-label-sm text-on-surface-variant">
-              Tier unavailable
-            </span>
+            <span className="text-[12px] text-ink-muted">Tier unavailable</span>
           )}
-          <span className="font-mono text-mono-xs text-outline tabular-nums">
-            {formatMs(message.latency_ms)}
-          </span>
-          <span className="font-mono text-mono-xs text-outline tabular-nums">
+          <span aria-hidden="true">·</span>
+          <span className="font-mono text-[11px] tabular-nums">{formatMs(message.latency_ms)}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono text-[11px] tabular-nums">
             {formatUsd(message.estimated_cost_usd)}
           </span>
         </div>
-        <div className="flex items-center gap-sm">
+        <div className="flex items-center gap-0.5">
+          <CopyButton text={message.content} />
+          <FeedbackControls messageId={message.id} persisted={message.persisted === true} />
           <button
             type="button"
             onClick={() => onSelect(message.id)}
             aria-pressed={selected}
-            className={`inline-flex items-center gap-xs rounded border px-sm py-1 font-label text-label-sm transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              selected
-                ? "border-primary/20 bg-primary-container text-on-primary-container"
-                : "border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+            className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+              selected ? "bg-subtle text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"
             }`}
           >
-            <Telescope size={13} aria-hidden="true" />
+            <Telescope size={12} aria-hidden="true" />
             Inspect
           </button>
-          <FeedbackControls messageId={message.id} persisted={message.persisted === true} />
         </div>
       </footer>
-    </article>
+    </motion.article>
   );
 }

@@ -1,17 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  LogIn,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-  UserPlus,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -31,40 +20,31 @@ function GitHubIcon() {
 
 function GoogleIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-      />
+    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+      <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+      <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+      <path d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+      <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
     </svg>
   );
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INPUT_CLASS =
-  "w-full rounded-md border border-outline-variant bg-surface-container-lowest py-sm pl-9 pr-10 font-body text-body-md text-on-surface placeholder:text-outline transition-colors duration-state-change ease-state-change focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-ink-muted transition-colors focus:border-ink-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
+
+const OAUTH_BUTTON_CLASS =
+  "inline-flex w-full items-center justify-center gap-2 rounded-md border border-hairline bg-surface px-3 py-2 text-[13px] text-ink transition-colors hover:bg-subtle active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50";
 
 function LoadingScreen({ label }: { label: string }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-surface px-lg">
-      <div className="flex items-center gap-md rounded-lg border border-outline-variant bg-surface-container-lowest px-xl py-lg shadow-xs">
-        <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-on-primary">
-          <Sparkles size={16} aria-hidden="true" />
-        </div>
-        <div className="flex items-center gap-sm font-body text-body-sm text-on-surface-variant">
-          <Loader2 size={16} className="animate-spin text-primary" aria-hidden="true" />
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+      <div className="flex items-center gap-3">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-mono text-[12px] font-semibold leading-none text-accent-fg">
+          N
+        </span>
+        <div className="flex items-center gap-2 text-[13px] text-ink-secondary">
+          <Loader2 size={15} className="animate-spin text-ink-muted" aria-hidden="true" />
           <span>{label}</span>
         </div>
       </div>
@@ -228,25 +208,20 @@ export default function LoginPage() {
   const isSignup = mode === "signup";
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-lg bg-surface px-lg py-2xl">
-      <div className="flex items-center gap-sm">
-        <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-on-primary">
-          <Sparkles size={17} aria-hidden="true" />
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="mb-7 flex items-center justify-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-mono text-[12px] font-semibold leading-none text-accent-fg">
+            N
+          </span>
+          <span className="text-[14px] font-semibold tracking-tight text-ink">Northstar</span>
         </div>
-        <span className="font-title text-title-md tracking-tight text-on-surface">
-          Northstar IT Copilot
-        </span>
-      </div>
 
-      <section className="w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest p-xl shadow-xs sm:p-2xl">
-        <header className="flex flex-col gap-xs">
-          <p className="font-label text-label-sm uppercase tracking-wider text-primary">
-            Northstar Labs · IT Operations
-          </p>
-          <h1 className="font-headline text-headline-lg text-on-surface">
-            {isSignup ? "Create your account" : "Sign in to your workspace"}
+        <header className="flex flex-col gap-1">
+          <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+            {isSignup ? "Create your account" : "Sign in"}
           </h1>
-          <p className="font-body text-body-sm text-on-surface-variant">
+          <p className="text-[13px] leading-relaxed text-ink-muted">
             {isSignup
               ? "Register with your email and password. New accounts are provisioned as Employee automatically."
               : "Use your Northstar email and password. Your access scope is resolved from your server-side profile."}
@@ -256,7 +231,7 @@ export default function LoginPage() {
         <div
           role="tablist"
           aria-label="Authentication mode"
-          className="mt-lg grid grid-cols-2 gap-xs rounded-md border border-outline-variant bg-surface-container-low p-xs"
+          className="mt-6 flex gap-5 border-b border-hairline"
         >
           <button
             type="button"
@@ -264,10 +239,10 @@ export default function LoginPage() {
             aria-selected={!isSignup}
             disabled={isBusy}
             onClick={() => switchMode("signin")}
-            className={`rounded-sm px-sm py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
+            className={`-mb-px border-b-2 pb-2 text-[13px] transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed ${
               !isSignup
-                ? "bg-surface-container-lowest text-on-surface shadow-xs"
-                : "text-on-surface-variant hover:text-on-surface"
+                ? "border-ink font-medium text-ink"
+                : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
             Sign in
@@ -278,10 +253,10 @@ export default function LoginPage() {
             aria-selected={isSignup}
             disabled={isBusy}
             onClick={() => switchMode("signup")}
-            className={`rounded-sm px-sm py-1.5 font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
+            className={`-mb-px border-b-2 pb-2 text-[13px] transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed ${
               isSignup
-                ? "bg-surface-container-lowest text-on-surface shadow-xs"
-                : "text-on-surface-variant hover:text-on-surface"
+                ? "border-ink font-medium text-ink"
+                : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
             Create account
@@ -291,16 +266,16 @@ export default function LoginPage() {
         {!isSupabaseConfigured ? (
           <div
             role="alert"
-            className="mt-lg flex items-start gap-sm rounded-md border border-warning/25 bg-warning-container px-md py-sm text-on-warning-container"
+            className="mt-4 flex items-start gap-2 rounded-md bg-subtle px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary"
           >
-            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-            <p className="font-body text-body-sm">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-tool" aria-hidden="true" />
+            <p>
               Supabase Auth is not configured. Copy{" "}
-              <code className="font-mono text-mono-xs">frontend/.env.example</code> to{" "}
-              <code className="font-mono text-mono-xs">frontend/.env.local</code>, set{" "}
-              <code className="font-mono text-mono-xs">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code className="font-mono text-mono-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, then
-              restart the dev server.
+              <code className="font-mono text-[11px] text-ink">frontend/.env.example</code> to{" "}
+              <code className="font-mono text-[11px] text-ink">frontend/.env.local</code>, set{" "}
+              <code className="font-mono text-[11px] text-ink">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+              <code className="font-mono text-[11px] text-ink">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>,
+              then restart the dev server.
             </p>
           </div>
         ) : null}
@@ -308,66 +283,51 @@ export default function LoginPage() {
         {errorMessage ? (
           <div
             role="alert"
-            className="mt-lg flex items-start gap-sm rounded-md border border-error/20 bg-error-container px-md py-sm text-on-error-container"
+            className="mt-4 flex items-start gap-2 rounded-md bg-subtle px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary"
           >
-            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
-            <p className="font-body text-body-sm">{errorMessage}</p>
+            <span
+              className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-refusal"
+              aria-hidden="true"
+            />
+            <p>{errorMessage}</p>
           </div>
         ) : null}
 
         {notice ? (
           <div
             role="status"
-            className="mt-lg flex items-start gap-sm rounded-md border border-success/20 bg-success-container px-md py-sm text-on-success-container"
+            className="mt-4 flex items-start gap-2 rounded-md bg-subtle px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary"
           >
-            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
-            <p className="font-body text-body-sm">{notice}</p>
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-tier1" aria-hidden="true" />
+            <p>{notice}</p>
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate className="mt-lg flex flex-col gap-md">
-          <div className="flex flex-col gap-xs">
-            <label
-              htmlFor="auth-email"
-              className="font-label text-label-md text-on-surface"
-            >
+        <form onSubmit={handleSubmit} noValidate className="mt-5 flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="auth-email" className="text-[12px] text-ink-secondary">
               Email
             </label>
-            <div className="relative">
-              <Mail
-                size={15}
-                className="pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-outline"
-                aria-hidden="true"
-              />
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                required
-                disabled={isBusy}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@northstar.internal"
-                className={INPUT_CLASS}
-              />
-            </div>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              required
+              disabled={isBusy}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@northstar.internal"
+              className={INPUT_CLASS}
+            />
           </div>
 
-          <div className="flex flex-col gap-xs">
-            <label
-              htmlFor="auth-password"
-              className="font-label text-label-md text-on-surface"
-            >
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="auth-password" className="text-[12px] text-ink-secondary">
               Password
             </label>
             <div className="relative">
-              <Lock
-                size={15}
-                className="pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-outline"
-                aria-hidden="true"
-              />
               <input
                 id="auth-password"
                 name="password"
@@ -378,64 +338,54 @@ export default function LoginPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={isSignup ? "At least 8 characters" : "Enter your password"}
-                className={INPUT_CLASS}
+                className={`${INPUT_CLASS} pr-10`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-xs top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-outline transition-colors duration-state-change ease-state-change hover:bg-surface-container-low hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-subtle hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 {showPassword ? (
-                  <EyeOff size={15} aria-hidden="true" />
+                  <EyeOff size={14} aria-hidden="true" />
                 ) : (
-                  <Eye size={15} aria-hidden="true" />
+                  <Eye size={14} aria-hidden="true" />
                 )}
               </button>
             </div>
           </div>
 
           {isSignup ? (
-            <div className="flex flex-col gap-xs">
-              <label
-                htmlFor="auth-confirm-password"
-                className="font-label text-label-md text-on-surface"
-              >
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="auth-confirm-password" className="text-[12px] text-ink-secondary">
                 Confirm password
               </label>
-              <div className="relative">
-                <Lock
-                  size={15}
-                  className="pointer-events-none absolute left-sm top-1/2 -translate-y-1/2 text-outline"
-                  aria-hidden="true"
-                />
-                <input
-                  id="auth-confirm-password"
-                  name="confirm-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  required
-                  disabled={isBusy}
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Re-enter your password"
-                  className={INPUT_CLASS}
-                />
-              </div>
+              <input
+                id="auth-confirm-password"
+                name="confirm-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                disabled={isBusy}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Re-enter your password"
+                className={INPUT_CLASS}
+              />
             </div>
           ) : null}
 
           <button
             type="submit"
             disabled={isBusy || !isSupabaseConfigured}
-            className="mt-xs inline-flex w-full items-center justify-center gap-sm rounded bg-primary px-lg py-sm font-label text-label-lg text-on-primary transition-colors duration-state-change ease-state-change hover:bg-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-[13px] font-medium text-accent-fg transition-opacity hover:opacity-90 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
             {submitting ? (
-              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
             ) : isSignup ? (
-              <UserPlus size={15} aria-hidden="true" />
+              <UserPlus size={14} aria-hidden="true" />
             ) : (
-              <LogIn size={15} aria-hidden="true" />
+              <LogIn size={14} aria-hidden="true" />
             )}
             {submitting
               ? isSignup
@@ -447,23 +397,21 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="my-lg flex items-center gap-md">
-          <div className="h-px flex-1 bg-outline-variant" />
-          <span className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
-            or continue with
-          </span>
-          <div className="h-px flex-1 bg-outline-variant" />
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-hairline" />
+          <span className="text-[11px] uppercase tracking-wider text-ink-muted">or</span>
+          <div className="h-px flex-1 bg-hairline" />
         </div>
 
-        <div className="flex flex-col gap-sm sm:grid sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
           <button
             type="button"
             disabled={isBusy || !isSupabaseConfigured}
             onClick={() => handleOAuthSignIn("github")}
-            className="inline-flex w-full items-center justify-center gap-sm rounded border border-outline-variant bg-surface-container-lowest px-md py-sm font-label text-label-md text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className={OAUTH_BUTTON_CLASS}
           >
             {oauthProvider === "github" ? (
-              <Loader2 size={15} className="animate-spin text-primary" aria-hidden="true" />
+              <Loader2 size={14} className="animate-spin text-ink-muted" aria-hidden="true" />
             ) : (
               <GitHubIcon />
             )}
@@ -473,10 +421,10 @@ export default function LoginPage() {
             type="button"
             disabled={isBusy || !isSupabaseConfigured}
             onClick={() => handleOAuthSignIn("google")}
-            className="inline-flex w-full items-center justify-center gap-sm rounded border border-outline-variant bg-surface-container-lowest px-md py-sm font-label text-label-md text-on-surface transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className={OAUTH_BUTTON_CLASS}
           >
             {oauthProvider === "google" ? (
-              <Loader2 size={15} className="animate-spin text-primary" aria-hidden="true" />
+              <Loader2 size={14} className="animate-spin text-ink-muted" aria-hidden="true" />
             ) : (
               <GoogleIcon />
             )}
@@ -484,17 +432,14 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <div className="mt-lg flex items-start gap-sm rounded-md border border-outline-variant bg-surface px-md py-sm">
-          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Role selection is disabled. Account roles are assigned server-side on{" "}
-            <code className="font-mono text-mono-xs text-on-surface">profiles.role</code>; sign-up
-            always creates an Employee.
-          </p>
-        </div>
-      </section>
+        <p className="mt-5 text-center text-[11px] leading-relaxed text-ink-muted">
+          Roles are assigned server-side on{" "}
+          <code className="font-mono text-[10px] text-ink-secondary">profiles.role</code>; sign-up
+          always creates an Employee.
+        </p>
+      </div>
 
-      <p className="max-w-md text-center font-body text-body-sm text-on-surface-variant">
+      <p className="mt-8 text-center text-[11px] text-ink-muted">
         Northstar Labs IT Operations · Access is scoped by server-verified role
       </p>
     </main>

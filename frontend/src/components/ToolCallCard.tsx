@@ -24,11 +24,11 @@ function displayValue(value: unknown, fallback = "—"): string {
 
 function ToolField({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="font-label text-label-sm uppercase tracking-wider text-outline">{label}</dt>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 border-b border-hairline py-1.5">
+      <dt className="shrink-0 text-[11px] text-ink-muted">{label}</dt>
       <dd
-        className={`break-words text-on-surface ${
-          mono ? "font-mono text-mono-xs" : "font-body text-body-sm"
+        className={`min-w-0 break-words text-right text-ink ${
+          mono ? "font-mono text-[11px] tabular-nums" : "text-[12px]"
         }`}
       >
         {value}
@@ -39,9 +39,9 @@ function ToolField({ label, value, mono = false }: { label: string; value: strin
 
 function NoResult({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-sm rounded border border-outline-variant bg-surface-container-lowest px-md py-sm text-on-surface-variant">
-      <Info size={14} className="mt-0.5 shrink-0 text-outline" aria-hidden="true" />
-      <p className="font-body text-body-sm">{children}</p>
+    <div className="flex items-start gap-2 text-[12px] text-ink-muted">
+      <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <p>{children}</p>
     </div>
   );
 }
@@ -54,7 +54,7 @@ function TicketToolBody({ call }: { call: ToolCall }) {
   if (!result) {
     return (
       <NoResult>
-        No accessible ticket was returned for <code className="font-mono text-mono-xs">{requestedNumber}</code>.
+        No accessible ticket was returned for <code className="font-mono text-[11px]">{requestedNumber}</code>.
       </NoResult>
     );
   }
@@ -65,18 +65,16 @@ function TicketToolBody({ call }: { call: ToolCall }) {
   const errorCode = asString(result.error_code);
 
   return (
-    <div className="flex flex-col gap-sm">
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <span className="font-mono text-mono-md text-on-surface">{ticketNumber}</span>
-        <div className="flex flex-wrap items-center gap-xs">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[13px] text-ink">{ticketNumber}</span>
+        <div className="flex flex-wrap items-center gap-2.5">
           {priority ? <PriorityPill priority={priority} /> : null}
           {status ? <StatusPill status={status} /> : null}
         </div>
       </div>
-      <p className="font-body text-body-sm text-on-surface">
-        {asString(result.summary, "No summary returned.")}
-      </p>
-      <dl className="grid grid-cols-1 gap-sm rounded border border-outline-variant bg-surface-container-lowest p-md sm:grid-cols-2">
+      <p className="text-[13px] text-ink">{asString(result.summary, "No summary returned.")}</p>
+      <dl className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
         <ToolField label="Assigned to" value={displayValue(result.assigned_to)} />
         <ToolField label="Category" value={titleCase(displayValue(result.category))} />
         <ToolField label="Error code" value={errorCode || "—"} mono={Boolean(errorCode)} />
@@ -99,7 +97,7 @@ function SlaToolBody({ call }: { call: ToolCall }) {
     return (
       <NoResult>
         No SLA policy was returned for priority{" "}
-        <code className="font-mono text-mono-xs">{requestedPriority}</code>.
+        <code className="font-mono text-[11px]">{requestedPriority}</code>.
       </NoResult>
     );
   }
@@ -112,14 +110,12 @@ function SlaToolBody({ call }: { call: ToolCall }) {
   const examples = asString(result.examples);
 
   return (
-    <div className="flex flex-col gap-sm">
-      <div className="flex flex-wrap items-center gap-sm">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <PriorityPill priority={priority} />
-        {label ? (
-          <span className="font-body text-body-sm text-on-surface-variant">{label}</span>
-        ) : null}
+        {label ? <span className="text-[12px] text-ink-secondary">{label}</span> : null}
       </div>
-      <dl className="grid grid-cols-1 gap-sm rounded border border-outline-variant bg-surface-container-lowest p-md sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
         <ToolField
           label="First response"
           value={firstResponse === "—" ? "—" : `${firstResponse} hr`}
@@ -153,20 +149,18 @@ function CreateTicketToolBody({ call }: { call: ToolCall }) {
   const errorCode = asString(result.error_code);
 
   return (
-    <div className="flex flex-col gap-sm">
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <span className="font-mono text-mono-md text-on-surface">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[13px] text-ink">
           {asString(result.ticket_number, "Ticket created")}
         </span>
-        <div className="flex flex-wrap items-center gap-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
           {priority ? <PriorityPill priority={priority} /> : null}
           {status ? <StatusPill status={status} /> : null}
         </div>
       </div>
-      <p className="font-body text-body-sm text-on-surface">
-        {asString(result.summary, "No summary returned.")}
-      </p>
-      <dl className="grid grid-cols-1 gap-sm rounded border border-outline-variant bg-surface-container-lowest p-md sm:grid-cols-2">
+      <p className="text-[13px] text-ink">{asString(result.summary, "No summary returned.")}</p>
+      <dl className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
         <ToolField label="Assigned to" value={displayValue(result.assigned_to)} />
         <ToolField label="Category" value={titleCase(displayValue(result.category))} />
         <ToolField label="Error code" value={errorCode || "—"} mono={Boolean(errorCode)} />
@@ -183,43 +177,29 @@ function CreateTicketToolBody({ call }: { call: ToolCall }) {
 export function ToolCallCard({ call }: { call: ToolCall }) {
   const isTicket = call.tool === "lookup_ticket" || call.tool === "create_ticket";
   const icon = isTicket ? (
-    <TicketIcon size={14} aria-hidden="true" />
+    <TicketIcon size={13} aria-hidden="true" />
   ) : call.tool === "lookup_sla" ? (
-    <Timer size={14} aria-hidden="true" />
+    <Timer size={13} aria-hidden="true" />
   ) : (
-    <Wrench size={14} aria-hidden="true" />
+    <Wrench size={13} aria-hidden="true" />
   );
   const label = TOOL_LABELS[call.tool] ?? "Tool Call";
   const hasResult = call.result !== null && call.result !== undefined;
   const noTicketFound = call.tool === "lookup_ticket" && !hasResult;
 
   return (
-    <div className="flex flex-col gap-sm rounded-md border border-outline-variant bg-surface p-md">
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <div className="flex min-w-0 items-center gap-sm">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-primary">
-            {icon}
-          </div>
-          <div className="min-w-0">
-            <p className="font-label text-label-sm uppercase tracking-wider text-outline">Tool call</p>
-            <p className="truncate font-mono text-mono-sm text-on-surface">{call.tool}</p>
-          </div>
+    <div className="flex flex-col gap-2.5 border-t border-hairline pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-tool" aria-hidden="true" />
+          <span className="shrink-0 text-ink-muted">{icon}</span>
+          <span className="truncate font-mono text-[12px] text-ink">{call.tool}</span>
+          <span className="hidden truncate text-[11px] text-ink-muted sm:inline">{label}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-xs">
-          <span className="inline-flex items-center rounded-sm border border-outline-variant bg-surface-container-lowest px-xs py-0.5 font-label text-label-sm text-on-surface-variant">
-            {label}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-sm border px-xs py-0.5 font-label text-label-sm ${
-              noTicketFound
-                ? "border-warning/25 bg-warning-container text-on-warning-container"
-                : "border-success/20 bg-success-container text-on-success-container"
-            }`}
-          >
-            <CheckCircle2 size={12} aria-hidden="true" />
-            {noTicketFound ? "No accessible record" : "Zero LLM cost"}
-          </span>
-        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-ink-muted">
+          <CheckCircle2 size={12} aria-hidden="true" />
+          {noTicketFound ? "No accessible record" : "Zero LLM cost"}
+        </span>
       </div>
 
       {call.tool === "lookup_ticket" ? (
@@ -229,8 +209,8 @@ export function ToolCallCard({ call }: { call: ToolCall }) {
       ) : call.tool === "create_ticket" ? (
         <CreateTicketToolBody call={call} />
       ) : (
-        <div className="flex flex-col gap-sm">
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-outline-variant bg-surface-container-lowest p-sm font-mono text-mono-xs text-on-surface-variant">
+        <div className="flex flex-col gap-2">
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-subtle p-2.5 font-mono text-[11px] text-ink-secondary">
             {safeJsonStringify({ arguments: call.arguments, result: call.result })}
           </pre>
         </div>

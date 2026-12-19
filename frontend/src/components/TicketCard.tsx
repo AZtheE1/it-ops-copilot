@@ -3,40 +3,33 @@ import { Ticket as TicketIcon } from "lucide-react";
 import { formatUtc, titleCase } from "@/lib/format";
 import type { Ticket } from "@/lib/types";
 
-export function priorityPillClass(priority: string): string {
+function priorityDotClass(priority: string): string {
   switch (priority) {
     case "P1":
-      return "border-error/25 bg-error-container text-on-error-container";
+      return "bg-refusal";
     case "P2":
-      return "border-warning/25 bg-warning-container text-on-warning-container";
+      return "bg-tool";
     case "P3":
-      return "border-sky-200 bg-sky-50 text-sky-800";
+      return "bg-tier2";
     default:
-      return "border-outline-variant bg-surface-container-low text-on-surface-variant";
+      return "bg-ink-muted";
   }
 }
 
-export function statusPillClass(status: string): string {
-  switch (status) {
-    case "open":
-      return "border-primary/20 bg-primary-container text-on-primary-container";
-    case "in_progress":
-      return "border-sky-200 bg-sky-50 text-sky-800";
-    case "waiting_user":
-      return "border-warning/25 bg-warning-container text-on-warning-container";
-    case "resolved":
-    case "closed":
-      return "border-success/20 bg-success-container text-on-success-container";
-    default:
-      return "border-outline-variant bg-surface-container-low text-on-surface-variant";
+function statusDotClass(status: string): string {
+  if (status === "resolved" || status === "closed") {
+    return "bg-tier1";
   }
+  return "bg-ink-muted";
 }
 
 export function PriorityPill({ priority }: { priority: string }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-sm border px-sm py-0.5 font-mono text-mono-xs ${priorityPillClass(priority)}`}
-    >
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-ink-secondary">
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${priorityDotClass(priority)}`}
+        aria-hidden="true"
+      />
       {priority}
     </span>
   );
@@ -44,9 +37,11 @@ export function PriorityPill({ priority }: { priority: string }) {
 
 export function StatusPill({ status }: { status: string }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-sm border px-sm py-0.5 font-label text-label-sm ${statusPillClass(status)}`}
-    >
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-ink-muted">
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass(status)}`}
+        aria-hidden="true"
+      />
       {titleCase(status)}
     </span>
   );
@@ -62,11 +57,11 @@ function TicketField({
   mono?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="font-label text-label-sm uppercase tracking-wider text-outline">{label}</dt>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 border-b border-hairline py-1.5">
+      <dt className="shrink-0 text-[11px] text-ink-muted">{label}</dt>
       <dd
-        className={`break-words text-on-surface ${
-          mono ? "font-mono text-mono-xs" : "font-body text-body-sm"
+        className={`min-w-0 break-words text-right text-ink ${
+          mono ? "font-mono text-[11px] tabular-nums" : "text-[12px]"
         }`}
       >
         {value}
@@ -77,26 +72,26 @@ function TicketField({
 
 export function TicketCard({ ticket, heading = "Ticket" }: { ticket: Ticket; heading?: string }) {
   return (
-    <section className="flex flex-col gap-md rounded-lg border border-outline-variant bg-surface-container-lowest p-lg">
-      <div className="flex flex-wrap items-start justify-between gap-sm">
-        <div className="flex min-w-0 items-center gap-sm">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary-container text-primary">
-            <TicketIcon size={15} aria-hidden="true" />
-          </div>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TicketIcon size={15} className="shrink-0 text-ink-muted" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="font-label text-label-sm uppercase tracking-wider text-outline">{heading}</p>
-            <p className="font-mono text-mono-md text-on-surface">{ticket.ticket_number}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+              {heading}
+            </p>
+            <p className="font-mono text-[13px] text-ink">{ticket.ticket_number}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
           <PriorityPill priority={ticket.priority} />
           <StatusPill status={ticket.status} />
         </div>
       </div>
 
-      <p className="font-body text-body-md text-on-surface text-pretty">{ticket.summary}</p>
+      <p className="text-[13px] leading-relaxed text-ink text-pretty">{ticket.summary}</p>
 
-      <dl className="grid grid-cols-1 gap-md border-t border-outline-variant pt-md sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
         <TicketField label="Category" value={titleCase(ticket.category)} />
         <TicketField label="Assigned to" value={ticket.assigned_to} />
         <TicketField

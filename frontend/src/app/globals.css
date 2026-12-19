@@ -2,23 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --border: #eaeaea;
+  --text-primary: #0a0a0a;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --accent-btn: #18181b;
+  --accent-btn-fg: #ffffff;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #09090b;
+  --bg-surface: #111113;
+  --bg-subtle: #18181b;
+  --border: #27272a;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent-btn: #fafafa;
+  --accent-btn-fg: #09090b;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    color-scheme: light;
+    background-color: var(--bg-canvas);
   }
 
   body {
-    @apply bg-surface font-body text-on-surface antialiased;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    @apply font-body antialiased;
   }
 
   ::selection {
-    background-color: #eef2ff;
-    color: #312e81;
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: var(--border) transparent;
   }
 
   button,

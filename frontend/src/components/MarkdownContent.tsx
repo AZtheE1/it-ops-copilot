@@ -51,7 +51,7 @@ function renderInline(text: string, onCitationClick?: CitationClickHandler): Rea
             event.stopPropagation();
             onCitationClick?.(docCode, section);
           }}
-          className="mx-0.5 inline-flex items-center rounded-sm border border-primary/20 bg-primary-container px-xs py-0.5 align-baseline font-mono text-mono-xs text-primary transition-colors duration-state-change ease-state-change hover:bg-primary hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="mx-0.5 inline-flex items-center rounded-md border border-hairline bg-subtle px-1.5 py-0.5 align-baseline font-mono text-[11px] text-ink-secondary transition-colors hover:border-ink-muted hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {label}
         </button>,
@@ -60,7 +60,7 @@ function renderInline(text: string, onCitationClick?: CitationClickHandler): Rea
       nodes.push(
         <code
           key={`code-${key}`}
-          className="rounded-sm border border-outline-variant bg-surface-container-low px-xs py-0.5 font-mono text-mono-sm text-on-surface"
+          className="rounded bg-subtle px-1 py-0.5 font-mono text-[12px] text-ink"
         >
           {token}
         </code>,
@@ -93,36 +93,36 @@ function createMarkdownComponents(onCitationClick?: CitationClickHandler): Compo
 
   return {
     p: ({ children }) => (
-      <p className="font-body text-body-md leading-relaxed text-on-surface text-pretty">{inline(children)}</p>
+      <p className="text-[14px] leading-relaxed text-ink text-pretty">{inline(children)}</p>
     ),
     h1: ({ children }) => (
-      <h3 className="font-title text-title-md text-on-surface">{inline(children)}</h3>
+      <h3 className="text-[14px] font-semibold text-ink">{inline(children)}</h3>
     ),
     h2: ({ children }) => (
-      <h3 className="font-title text-title-md text-on-surface">{inline(children)}</h3>
+      <h3 className="text-[14px] font-semibold text-ink">{inline(children)}</h3>
     ),
     h3: ({ children }) => (
-      <h4 className="font-title text-title-md text-on-surface">{inline(children)}</h4>
+      <h4 className="text-[13px] font-semibold text-ink">{inline(children)}</h4>
     ),
     h4: ({ children }) => (
-      <h4 className="font-label text-label-lg text-on-surface">{inline(children)}</h4>
+      <h4 className="text-[12px] font-medium text-ink-secondary">{inline(children)}</h4>
     ),
     ul: ({ children }) => (
-      <ul className="my-xs flex list-disc flex-col gap-xs pl-lg font-body text-body-md text-on-surface marker:text-outline">
+      <ul className="my-1 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-relaxed text-ink marker:text-ink-muted">
         {children}
       </ul>
     ),
     ol: ({ children }) => (
-      <ol className="my-xs flex list-decimal flex-col gap-xs pl-lg font-body text-body-md text-on-surface marker:font-mono marker:text-mono-xs marker:text-outline">
+      <ol className="my-1 flex list-decimal flex-col gap-1.5 pl-5 text-[14px] leading-relaxed text-ink marker:font-mono marker:text-[11px] marker:text-ink-muted">
         {children}
       </ol>
     ),
     li: ({ children }) => <li className="pl-0.5 text-pretty">{inline(children)}</li>,
-    strong: ({ children }) => <strong className="font-semibold text-on-surface">{inline(children)}</strong>,
+    strong: ({ children }) => <strong className="font-semibold text-ink">{inline(children)}</strong>,
     em: ({ children }) => <em className="italic">{inline(children)}</em>,
-    del: ({ children }) => <del className="text-on-surface-variant">{inline(children)}</del>,
+    del: ({ children }) => <del className="text-ink-muted">{inline(children)}</del>,
     blockquote: ({ children }) => (
-      <blockquote className="border-l-2 border-primary/40 pl-md font-body text-body-sm text-on-surface-variant">
+      <blockquote className="border-l-2 border-hairline pl-3 text-[13px] text-ink-secondary">
         {children}
       </blockquote>
     ),
@@ -131,7 +131,7 @@ function createMarkdownComponents(onCitationClick?: CitationClickHandler): Compo
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-medium text-primary underline decoration-primary/30 underline-offset-2 transition-colors hover:decoration-primary"
+        className="font-medium text-ink underline decoration-hairline underline-offset-2 transition-colors hover:decoration-ink-muted"
       >
         {inline(children)}
       </a>
@@ -139,41 +139,39 @@ function createMarkdownComponents(onCitationClick?: CitationClickHandler): Compo
     code: ({ className, children }) => {
       const isBlock = typeof className === "string" && className.includes("language-");
       if (isBlock) {
-        return <code className="font-mono text-mono-sm text-on-surface">{children}</code>;
+        return <code className="font-mono text-[12px] text-ink">{children}</code>;
       }
       return (
-        <code className="rounded-sm border border-outline-variant bg-surface-container-low px-xs py-0.5 font-mono text-mono-sm text-on-surface">
+        <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[12px] text-ink">
           {children}
         </code>
       );
     },
     pre: ({ children }) => (
-      <pre className="overflow-x-auto rounded-md border border-outline-variant bg-surface p-md font-mono text-mono-sm text-on-surface [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0">
+      <pre className="overflow-x-auto rounded-lg bg-subtle p-3 font-mono text-[12px] leading-relaxed text-ink [&_code]:bg-transparent [&_code]:p-0">
         {children}
       </pre>
     ),
     table: ({ children }) => (
-      <div className="overflow-x-auto rounded-md border border-outline-variant">
-        <table className="w-full border-collapse text-left font-body text-body-sm text-on-surface">
-          {children}
-        </table>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-[13px] text-ink">{children}</table>
       </div>
     ),
-    thead: ({ children }) => <thead className="bg-surface-container-low">{children}</thead>,
+    thead: ({ children }) => <thead className="bg-subtle">{children}</thead>,
     th: ({ children }) => (
-      <th className="border-b border-outline-variant px-sm py-xs font-label text-label-sm text-on-surface-variant">
+      <th className="border-b border-hairline px-2.5 py-1.5 text-[11px] font-medium text-ink-muted">
         {inline(children)}
       </th>
     ),
     td: ({ children }) => (
-      <td className="border-b border-outline-variant/70 px-sm py-xs align-top text-on-surface">
+      <td className="border-b border-hairline px-2.5 py-1.5 align-top text-ink">
         {inline(children)}
       </td>
     ),
-    hr: () => <hr className="border-outline-variant" />,
+    hr: () => <hr className="border-hairline" />,
     img: ({ alt }) =>
       alt ? (
-        <span className="font-mono text-mono-xs text-outline">{`[image: ${alt}]`}</span>
+        <span className="font-mono text-[11px] text-ink-muted">{`[image: ${alt}]`}</span>
       ) : null,
   };
 }
@@ -181,7 +179,7 @@ function createMarkdownComponents(onCitationClick?: CitationClickHandler): Compo
 export function MarkdownContent({ content, onCitationClick }: MarkdownContentProps) {
   const components = createMarkdownComponents(onCitationClick);
   return (
-    <div className="flex flex-col gap-sm break-words">
+    <div className="flex flex-col gap-2.5 break-words">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {content}
       </ReactMarkdown>
