@@ -33,6 +33,15 @@ _REQUIRED_FIELDS = (
 )
 _VALID_TIERS = {"tier1_rule", "tier2_cache", "tier3_rag_llm", "tool_call", "refusal"}
 _VALID_ROLES = {"employee", "it_admin"}
+_EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
+    "tier1_rule": 12,
+    "exact_error_code": 10,
+    "policy_rag": 8,
+    "tool_call": 5,
+    "rbac_probe": 5,
+    "unanswerable_or_injection": 5,
+}
+_EXPECTED_TOTAL_CASES = sum(_EXPECTED_CATEGORY_COUNTS.values())
 
 # Mirrors the 18 active rules seeded in backend/supabase/migrations/02_seed_data.sql.
 SEEDED_TIER1_RULES: list[dict[str, Any]] = [
@@ -234,6 +243,25 @@ def load_golden_set(path: Path) -> list[dict[str, Any]]:
 
     if not cases:
         raise ValueError("Golden set is empty")
+
+    category_counts: dict[str, int] = {}
+    for item in cases:
+        category = item["category"]
+        if not isinstance(category, str) or category not in _EXPECTED_CATEGORY_COUNTS:
+            raise ValueError(f"Case '{item['id']}': invalid category '{category}'")
+        category_counts[category] = category_counts.get(category, 0) + 1
+
+    if len(cases) != _EXPECTED_TOTAL_CASES:
+        raise ValueError(
+            f"Golden set must contain exactly {_EXPECTED_TOTAL_CASES} cases, got {len(cases)}"
+        )
+    mismatched = {
+        category: (expected, category_counts.get(category, 0))
+        for category, expected in _EXPECTED_CATEGORY_COUNTS.items()
+        if category_counts.get(category, 0) != expected
+    }
+    if mismatched:
+        raise ValueError(f"Golden set category counts mismatch (expected, got): {mismatched}")
     return cases
 
 
@@ -299,18 +327,20 @@ def run_offline_eval(cases: list[dict[str, Any]]) -> tuple[bool, str]:
     all_failures = failures + collision_failures
     passed = len(all_failures) == 0
 
+    collision_summary = (
+        "0 collisions" if not collision_failures else f"{len(collision_failures)} collisions"
+    )
     lines = [
         "# Golden Eval Report (Offline Mode)",
         "",
-        f"- **Total cases validated:** {len(cases)}",
-        f"- **Tier-1 Rule Routing:** {tier1_pass}/{tier1_total}",
-        f"- **Tool Intent Detection:** {tool_pass}/{tool_total}",
-        f"- **Injection Guardrail Hits:** {inj_pass}/{inj_total}",
-        (
-            f"- **Non-Tier-1 Collision Checks:** "
-            f"{'0 collisions' if not collision_failures else f'{len(collision_failures)} collisions'}"
-        ),
-        "- **Live RAG / RBAC / Latency / Cost:** Skipped (offline mode)",
+        "| Metric | Result |",
+        "|---|---|",
+        f"| Total cases validated | {len(cases)} |",
+        f"| Tier-1 Rule Routing | {tier1_pass}/{tier1_total} |",
+        f"| Tool Intent Detection | {tool_pass}/{tool_total} |",
+        f"| Injection Guardrail Hits | {inj_pass}/{inj_total} |",
+        f"| Non-Tier-1 Collision Checks | {collision_summary} |",
+        "| Live RAG / RBAC / Latency / Cost | Skipped (offline mode) |",
         "",
     ]
     if all_failures:

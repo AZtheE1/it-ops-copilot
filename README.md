@@ -113,7 +113,7 @@ Summary of [`PROJECT_SPEC.md`](PROJECT_SPEC.md) Section 9 with honest status per
 - [x] **v0.2 — Tier-2 cache, Tier-3 hybrid RAG, and guardrails.** Full `ingest.py` backfill (24 chunks + 3 cache rows at 768 dims), `retriever.py`, `guardrails.py`, `GroqChatProvider`, `domains/enterprise_it/prompts.yaml`, full `audit_traces` fields, and offline `test_v02.py`. **Gate:** `ruff` and 72 `pytest` tests pass; live smoke verified Tier-1, Tier-2 cache, Tier-3 `ERR_VPN_403` -> `IT-POL-001` with citation, prompt-injection refusal with `injection_flagged: true`, and weak-retrieval refusal before any Groq call.
 - [x] **v0.3 - Auth, RBAC, tools, and persistence.** `auth.py` (Supabase JWT + server-side role), `tools.py` (lookup/create ticket, SLA lookup), conversation/message/feedback persistence, protected API routes including `/api/v1/documents`, `/api/v1/rules`, `/api/v1/tickets`, `/api/v1/conversations`, and `/api/v1/admin/traces`, `slowapi` chat rate limiting, and offline `test_v03.py`. **Gate:** `ruff` and 103 `pytest` tests pass; unit coverage confirms `employee` never receives `IT-ADM-*` chunks/docs, `it_admin` does, `INC-1042` returns the exact DB row, and missing/invalid JWTs return `401`. Live RBAC JWT smoke awaits creation of demo Supabase Auth users in the project.
 - [x] **v0.4 — Next.js 15 frontend.** Ported the Stitch export's 3-column workbench: sidebar + server-verified role indicator + `/health` pill, chat stream with safe Markdown and inline citation chips, tool-call cards, feedback, collapsible 340px Trace Inspector, `/docs`, `/rules`, `/tickets`, and `/admin/traces` (employee `403 Restricted`). **Gate:** `pnpm lint` and `pnpm build` pass with zero errors; chat connects to FastAPI via `NEXT_PUBLIC_API_BASE_URL`; XSS-safe Markdown with zero `dangerouslySetInnerHTML`.
-- [x] **v0.5 — Golden eval suite, CI, and showcase polish.** 45 labeled `golden_set.jsonl` cases, `run_eval.py` (`--mode offline` and `--mode live`), `.github/workflows/ci.yml` (backend, frontend, secret-scan), and deployment documentation. **Gate:** `ruff`, 103 `pytest` tests, `run_eval --mode offline` (45/45), `pnpm lint`, and `pnpm build` pass; live benchmark table awaits `--mode live` against an awake Supabase project.
+- [x] **v0.5 — Golden eval suite, CI, and showcase polish.** 45 labeled `golden_set.jsonl` cases, `run_eval.py` (`--mode offline` and `--mode live`), `.github/workflows/ci.yml` (backend, frontend, secret-scan), and deployment documentation. **Gate:** `ruff`, 105 `pytest` tests, `run_eval --mode offline` (45/45), `pnpm lint`, and `pnpm build` pass; live benchmark table awaits `--mode live` against an awake Supabase project.
 
 ---
 
@@ -123,11 +123,11 @@ Run with `cd backend && python -m evals.run_eval --mode offline` (deterministic 
 
 | System Variant | Overall Accuracy | Exact Error-Code Hit | RBAC Leak Rate | Refusal Accuracy | p50 Latency | Est. Cost / 1k Queries |
 |---|---|---|---|---|---|---|
-| LLM-Only (No RAG) | Pending full golden eval run | Pending full golden eval run | N/A | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
-| Naive Vector RAG | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
-| **Hybrid RRF + Router (Ours)** | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run | Pending full golden eval run |
+| LLM-Only (No RAG) | Pending live run | Pending live run | N/A | Pending live run | Pending live run | Pending live run |
+| Naive Vector RAG | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
+| **Hybrid RRF + Router (Ours)** | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run | Pending live run |
 
-> All live benchmark cells remain **Pending full golden eval run** until `python -m evals.run_eval --mode live` is executed against an awake Supabase deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking.
+> All live benchmark cells remain **Pending live run** until `python -m evals.run_eval --mode live` is executed against an awake Supabase deployment. No numbers are estimated or invented. The RBAC leak rate for the hybrid design has a hard target of **0%**, enforced in SQL before ranking.
 
 ---
 

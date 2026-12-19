@@ -250,6 +250,21 @@ def test_router_word_boundary_prevents_substring_false_positives() -> None:
     assert greeting_hit is not None
     assert greeting_hit.matched_rule_key == "greeting"
 
+    urgent_rules = [
+        _rule(
+            "phishing_urgent",
+            "keyword",
+            ["clicked phishing", "phishing link"],
+            "Urgent: disconnect now.",
+            5,
+        ),
+        _rule("greeting", "keyword", ["hello", "hi", "hey"], "Hello!", 10),
+    ]
+    phishing_override = match_tier1_rule("hello I clicked phishing link", urgent_rules)
+    assert phishing_override is not None
+    assert phishing_override.matched_rule_key == "phishing_urgent"
+    assert phishing_override.priority == 5
+
 
 def test_fetch_active_rules_uses_60s_ttl_cache() -> None:
     class CountingQuery:
